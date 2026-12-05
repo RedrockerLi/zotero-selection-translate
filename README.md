@@ -68,7 +68,7 @@ npm run typecheck    # 源码与测试类型检查
 npm test             # 单元测试
 npm run test:e2e     # Mock Zotero 宿主端到端测试
 npm run build        # 构建 dist/，生成 XPI
-npm run verify       # typecheck + 单元测试 + 构建
+npm run verify       # typecheck + 单元测试
 ```
 
 技术栈：TypeScript、esbuild（IIFE 打包）、Vitest、jsdom。运行时不依赖 npm 包。
