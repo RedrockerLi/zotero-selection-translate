@@ -49,6 +49,13 @@ export interface FakeZoteroHost {
   logText(): string
 }
 
+const ZOTERO_PREF_BRANCH = 'extensions.zotero.'
+
+function resolvePrefName(key: string, isGlobal?: boolean): string {
+  if (isGlobal === true || key.startsWith(ZOTERO_PREF_BRANCH)) return key
+  return ZOTERO_PREF_BRANCH + key
+}
+
 export function createFakeZotero(options: FakeZoteroOptions): FakeZoteroHost {
   const prefs = new FakePrefs(options.prefs)
   const http = options.http ?? new FakeHttp()
@@ -82,9 +89,16 @@ export function createFakeZotero(options: FakeZoteroOptions): FakeZoteroHost {
     isLinux: true,
     DataDirectory: { dir: options.dataDir, defaultDir: options.dataDir },
     Prefs: {
-      get: (key: string) => prefs.get(key),
-      set: (key: string, value: unknown) => prefs.set(key, value),
-      clear: (key: string) => prefs.clear(key),
+      // Mirror Zotero.Prefs: names are on the extensions.zotero branch unless
+      // the caller passes global=true.
+      get: (key: string, isGlobal?: boolean) =>
+        prefs.get(resolvePrefName(key, isGlobal)),
+      set: (key: string, value: unknown, isGlobal?: boolean) => {
+        prefs.set(resolvePrefName(key, isGlobal), value)
+      },
+      clear: (key: string, isGlobal?: boolean) => {
+        prefs.clear(resolvePrefName(key, isGlobal))
+      },
     },
     debug: (...args: unknown[]) => log('debug', ...args),
     warn: (...args: unknown[]) => log('warn', ...args),

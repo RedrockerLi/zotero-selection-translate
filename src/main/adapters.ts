@@ -60,13 +60,25 @@ export function createLogger(): Logger {
 }
 
 export function createPrefsPort(): PrefsPort {
+  // Zotero.Prefs prefixes names with the extensions.zotero branch unless the
+  // caller passes global=true. Accept both full plugin keys (used by lifecycle
+  // cleanup) and short keys (used by the settings service).
+  const call = (key: string): { name: string; global: boolean } =>
+    key.startsWith('extensions.')
+      ? { name: key, global: true }
+      : { name: key, global: false }
   return {
-    get: key => Zotero.Prefs.get(key),
+    get: key => {
+      const { name, global } = call(key)
+      return Zotero.Prefs.get(name, global)
+    },
     set: (key, value) => {
-      Zotero.Prefs.set(key, value)
+      const { name, global } = call(key)
+      Zotero.Prefs.set(name, value, global)
     },
     clear: key => {
-      Zotero.Prefs.clear(key)
+      const { name, global } = call(key)
+      Zotero.Prefs.clear(name, global)
     },
   }
 }
