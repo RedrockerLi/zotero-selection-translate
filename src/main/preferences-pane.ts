@@ -1,22 +1,11 @@
-import { PANE_ID } from '../foundation/constants'
+import type { PreferencePaneRegistration } from '../units/lifecycle'
 
-export interface PreferencePaneParams {
-  pluginID: string
-  rootURI: string
-  label: string
-}
-
-/** Registers the plugin pane; Zotero unregisters it automatically on shutdown. */
+/**
+ * Registers the plugin pane; Zotero unregisters it automatically on shutdown.
+ * The lifecycle unit builds the registration so this file stays a thin adapter.
+ */
 export async function registerPreferencePane(
-  params: PreferencePaneParams,
+  params: PreferencePaneRegistration,
 ): Promise<string> {
-  return Zotero.PreferencePanes.register({
-    pluginID: params.pluginID,
-    id: PANE_ID,
-    src: `${params.rootURI}content/preferences.xhtml`,
-    label: params.label,
-    image: `${params.rootURI}content/icon.svg`,
-    scripts: [`${params.rootURI}content/preferences.js`],
-    stylesheets: [`${params.rootURI}content/preferences.css`],
-  }) as Promise<string>
+  return Zotero.PreferencePanes.register(params) as Promise<string>
 }
