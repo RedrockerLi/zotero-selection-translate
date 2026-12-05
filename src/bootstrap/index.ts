@@ -23,6 +23,7 @@ interface ZTRMainLike {
 const LOG_PREFIX = '[zotero-selection-translate]'
 
 let savedParams: BootstrapParams | null = null
+let installParams: BootstrapParams | null = null
 let started = false
 let shutdownDone = false
 let uninstalled = false
@@ -141,7 +142,22 @@ async function runShutdown(): Promise<void> {
 
 async function runUninstall(): Promise<void> {
   report('debug', 'bootstrap-uninstall')
-  const main = getMain()
+  let main = getMain()
+  if (!main) {
+    // Zotero can uninstall a plugin that was installed but never started in
+    // this session. Recover the bundle path from install() so main.js can run
+    // its own cleanup.
+    const params = savedParams ?? installParams
+    if (params && isValidParams(params)) {
+      try {
+        loadMainScript(params.rootURI)
+        main = getMain()
+      }
+      catch (error) {
+        report('error', 'bootstrap-main-load-failed', error)
+      }
+    }
+  }
   if (main && typeof main.uninstall === 'function') {
     try {
       await main.uninstall()
@@ -155,11 +171,13 @@ async function runUninstall(): Promise<void> {
   }
   started = false
   savedParams = null
+  installParams = null
   shutdownDone = true
 }
 
-/** Zotero bootstrap install hook; there is nothing to install eagerly. */
-export async function install(_params?: BootstrapParams): Promise<void> {
+/** Zotero bootstrap install hook; remembers the bundle location for cleanup. */
+export async function install(params?: BootstrapParams): Promise<void> {
+  if (params && isValidParams(params)) installParams = { ...params }
   report('debug', 'bootstrap-install')
 }
 
