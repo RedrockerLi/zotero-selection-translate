@@ -5,7 +5,189 @@
   <linkset>
     <html:link rel="localization" href="zotero-selection-translate.ftl"/>
   </linkset>
+
+  <html:div id="ztr-prefs-error" class="ztr-pane-error" role="alert" hidden="hidden"></html:div>
+
+  <groupbox id="ztr-section-ai">
+    <label><html:h2 data-l10n-id="prefs-section-ai"></html:h2></label>
+
+    <hbox align="center" class="ztr-row">
+      <label control="prefs-protocol" data-l10n-id="prefs-protocol"></label>
+      <menulist id="prefs-protocol" native="true" class="ztr-select">
+        <menupopup>
+          <menuitem value="openai-chat" label="OpenAI Chat Completions"
+                    data-l10n-id="protocol-openai-chat" data-l10n-attrs="label"></menuitem>
+          <menuitem value="openai-responses" label="OpenAI Responses"
+                    data-l10n-id="protocol-openai-responses" data-l10n-attrs="label"></menuitem>
+          <menuitem value="anthropic-messages" label="Anthropic Messages"
+                    data-l10n-id="protocol-anthropic-messages" data-l10n-attrs="label"></menuitem>
+          <menuitem value="gemini" label="Gemini"
+                    data-l10n-id="protocol-gemini" data-l10n-attrs="label"></menuitem>
+        </menupopup>
+      </menulist>
+    </hbox>
+    <html:span id="ztr-error-protocol" class="ztr-field-error" role="alert" hidden="hidden"></html:span>
+
+    <hbox align="center" class="ztr-row">
+      <label control="prefs-base-url" data-l10n-id="prefs-base-url"></label>
+      <html:input id="prefs-base-url" type="url" class="ztr-text-input"
+                  placeholder="https://api.openai.com/v1"
+                  autocomplete="off" spellcheck="false"/>
+    </hbox>
+    <html:span class="ztr-hint" data-l10n-id="prefs-base-url-hint"></html:span>
+    <html:span id="ztr-base-url-warning" class="ztr-warning" role="status"
+               data-l10n-id="prefs-ai-warning-http" hidden="hidden"></html:span>
+    <html:span id="ztr-error-base-url" class="ztr-field-error" role="alert" hidden="hidden"></html:span>
+
+    <hbox align="center" class="ztr-row">
+      <label control="prefs-model" data-l10n-id="prefs-model"></label>
+      <html:input id="prefs-model" type="text" class="ztr-text-input"
+                  autocomplete="off" spellcheck="false"/>
+    </hbox>
+    <html:span id="ztr-error-model" class="ztr-field-error" role="alert" hidden="hidden"></html:span>
+
+    <hbox align="center" class="ztr-row">
+      <label control="prefs-api-key" data-l10n-id="prefs-api-key"></label>
+      <html:input id="prefs-api-key" type="password" class="ztr-text-input"
+                  autocomplete="off" spellcheck="false"/>
+      <button id="prefs-api-key-save" data-l10n-id="prefs-api-key-save"></button>
+      <button id="prefs-api-key-clear" data-l10n-id="prefs-api-key-clear"></button>
+    </hbox>
+    <html:span class="ztr-hint" data-l10n-id="prefs-api-key-hint"></html:span>
+    <html:span id="ztr-api-key-status" class="ztr-status" role="status" aria-live="polite"></html:span>
+    <html:span id="ztr-api-key-warning" class="ztr-warning" role="status" hidden="hidden"></html:span>
+    <html:span id="ztr-error-api-key" class="ztr-field-error" role="alert" hidden="hidden"></html:span>
+    <html:span id="ztr-ai-save-status" class="ztr-status" role="status"
+               aria-live="polite" hidden="hidden"></html:span>
+
+    <html:hr class="ztr-rule"/>
+    <html:span class="ztr-hint" data-l10n-id="prefs-mw-key-hint"></html:span>
+    <hbox align="center" class="ztr-row">
+      <label control="prefs-mw-key" data-l10n-id="prefs-mw-key"></label>
+      <html:input id="prefs-mw-key" type="password" class="ztr-text-input"
+                  autocomplete="off" spellcheck="false"/>
+      <button id="prefs-mw-key-save" data-l10n-id="prefs-api-key-save"></button>
+      <button id="prefs-mw-key-clear" data-l10n-id="prefs-api-key-clear"></button>
+      <html:a id="prefs-mw-get-key" class="ztr-link" data-l10n-id="prefs-mw-get-key"
+              href="https://dictionaryapi.com/" target="_blank" rel="noopener noreferrer"></html:a>
+    </hbox>
+    <html:span id="ztr-mw-key-status" class="ztr-status" role="status" aria-live="polite"></html:span>
+    <html:span id="ztr-mw-key-warning" class="ztr-warning" role="status" hidden="hidden"></html:span>
+    <html:span id="ztr-error-mw-key" class="ztr-field-error" role="alert" hidden="hidden"></html:span>
+  </groupbox>
+
   <groupbox id="ztr-section-language">
-    <label><html:h2 data-l10n-id="prefs-section-language"/></label>
+    <label><html:h2 data-l10n-id="prefs-section-language"></html:h2></label>
+    <hbox align="center" class="ztr-row">
+      <label control="prefs-target-language" data-l10n-id="prefs-target-language"></label>
+      <menulist id="prefs-target-language" native="true" class="ztr-select">
+        <menupopup>
+          <menuitem value="zh-Hans" label="简体中文"
+                    data-l10n-id="language-zh-Hans" data-l10n-attrs="label"></menuitem>
+          <menuitem value="zh-Hant" label="繁體中文"
+                    data-l10n-id="language-zh-Hant" data-l10n-attrs="label"></menuitem>
+          <menuitem value="en" label="English"
+                    data-l10n-id="language-en" data-l10n-attrs="label"></menuitem>
+          <menuitem value="ja" label="日本語"
+                    data-l10n-id="language-ja" data-l10n-attrs="label"></menuitem>
+          <menuitem value="ko" label="한국어"
+                    data-l10n-id="language-ko" data-l10n-attrs="label"></menuitem>
+          <menuitem value="fr" label="Français"
+                    data-l10n-id="language-fr" data-l10n-attrs="label"></menuitem>
+          <menuitem value="de" label="Deutsch"
+                    data-l10n-id="language-de" data-l10n-attrs="label"></menuitem>
+          <menuitem value="es" label="Español"
+                    data-l10n-id="language-es" data-l10n-attrs="label"></menuitem>
+          <menuitem value="ru" label="Русский"
+                    data-l10n-id="language-ru" data-l10n-attrs="label"></menuitem>
+        </menupopup>
+      </menulist>
+    </hbox>
+    <html:span id="ztr-error-target-language" class="ztr-field-error" role="alert" hidden="hidden"></html:span>
+    <html:span id="ztr-language-save-status" class="ztr-status" role="status"
+               aria-live="polite" hidden="hidden"></html:span>
+  </groupbox>
+
+  <groupbox id="ztr-section-prompts">
+    <label><html:h2 data-l10n-id="prefs-section-prompts"></html:h2></label>
+
+    <html:div class="ztr-field">
+      <label control="prefs-word-prompt"><html:h3 data-l10n-id="prefs-word-prompt"></html:h3></label>
+      <html:textarea id="prefs-word-prompt" rows="8" spellcheck="false"></html:textarea>
+      <hbox class="ztr-button-row">
+        <button id="prefs-restore-default-word" data-l10n-id="prefs-restore-default"></button>
+      </hbox>
+      <html:span id="ztr-error-word-prompt" class="ztr-field-error" role="alert" hidden="hidden"></html:span>
+    </html:div>
+
+    <html:div class="ztr-field">
+      <label control="prefs-sentence-prompt"><html:h3 data-l10n-id="prefs-sentence-prompt"></html:h3></label>
+      <html:textarea id="prefs-sentence-prompt" rows="8" spellcheck="false"></html:textarea>
+      <hbox class="ztr-button-row">
+        <button id="prefs-restore-default-sentence" data-l10n-id="prefs-restore-default"></button>
+      </hbox>
+      <html:span id="ztr-error-sentence-prompt" class="ztr-field-error" role="alert" hidden="hidden"></html:span>
+    </html:div>
+
+    <html:div class="ztr-field">
+      <label><html:h3 data-l10n-id="prefs-response-schema"></html:h3></label>
+      <html:pre id="prefs-response-schema" class="ztr-readonly" aria-readonly="true"></html:pre>
+      <html:p class="ztr-hint" data-l10n-id="prefs-response-schema-hint"></html:p>
+    </html:div>
+
+    <html:span id="ztr-prompts-save-status" class="ztr-status" role="status"
+               aria-live="polite" hidden="hidden"></html:span>
+  </groupbox>
+
+  <groupbox id="ztr-section-cache">
+    <label><html:h2 data-l10n-id="prefs-section-cache"></html:h2></label>
+    <hbox align="center" class="ztr-row">
+      <html:span class="ztr-label" data-l10n-id="prefs-cache-lookups"></html:span>
+      <html:span id="prefs-cache-lookups" class="ztr-status" role="status"></html:span>
+    </hbox>
+    <hbox align="center" class="ztr-row">
+      <html:span class="ztr-label" data-l10n-id="prefs-cache-audio"></html:span>
+      <html:span id="prefs-cache-audio" class="ztr-status" role="status"></html:span>
+    </hbox>
+    <hbox class="ztr-button-row">
+      <button id="prefs-cache-refresh" data-l10n-id="prefs-cache-refresh"></button>
+      <button id="prefs-cache-clear" data-l10n-id="prefs-cache-clear"></button>
+    </hbox>
+    <html:span id="ztr-cache-status" class="ztr-status" role="status"
+               aria-live="polite" hidden="hidden"></html:span>
+  </groupbox>
+
+  <groupbox id="ztr-section-test">
+    <label><html:h2 data-l10n-id="prefs-test-connection"></html:h2></label>
+    <hbox align="center" class="ztr-row">
+      <button id="prefs-test-connection" data-l10n-id="prefs-test-connection"></button>
+      <html:span id="ztr-test-status" class="ztr-status" role="status" aria-live="polite"></html:span>
+    </hbox>
+  </groupbox>
+
+  <groupbox id="ztr-section-about">
+    <label><html:h2 data-l10n-id="prefs-section-about"></html:h2></label>
+
+    <html:p class="ztr-about-line">
+      <html:span data-l10n-id="prefs-version"></html:span>
+      <html:span> </html:span>
+      <html:span id="ztr-about-version"></html:span>
+    </html:p>
+
+    <html:p><html:strong data-l10n-id="prefs-license"></html:strong></html:p>
+    <html:p data-l10n-id="about-license-text"></html:p>
+
+    <html:p><html:strong data-l10n-id="prefs-privacy"></html:strong></html:p>
+    <html:p data-l10n-id="about-privacy-text"></html:p>
+    <html:p data-l10n-id="about-ai-data-text"></html:p>
+    <html:p data-l10n-id="about-no-telemetry"></html:p>
+
+    <html:p class="ztr-attribution">
+      <html:a id="ztr-mw-attribution-link" class="ztr-link"
+              href="https://www.learnersdictionary.com/"
+              data-l10n-id="card-attribution"
+              target="_blank" rel="noopener noreferrer"></html:a>
+    </html:p>
+    <html:p data-l10n-id="about-attribution-text"></html:p>
   </groupbox>
 </vbox>
