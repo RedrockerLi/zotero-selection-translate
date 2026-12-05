@@ -198,9 +198,10 @@ export interface AiClient {
     config: AiConfig
     prompt: string
     purpose: 'word' | 'test'
+    signal?: AbortSignal
   }): Promise<{ text: string; truncated: boolean }>
   stream(
-    input: { config: AiConfig; prompt: string },
+    input: { config: AiConfig; prompt: string; signal?: AbortSignal },
     handlers: { onFirstDelta?(): void; onDelta(text: string): void },
   ): Promise<{ text: string; truncated: boolean }>
   testConnection(input: {

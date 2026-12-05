@@ -243,6 +243,7 @@ export function createWordPipeline(deps: WordPipelineDeps): WordPipeline {
           config: input.aiConfig,
           prompt,
           purpose: 'word',
+          signal,
         })
         responseText = response.text
         truncated = response.truncated

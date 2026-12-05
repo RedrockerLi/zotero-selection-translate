@@ -111,7 +111,7 @@ export function createSentencePipeline(deps: SentencePipelineDeps): SentencePipe
         if (signal.aborted) return
 
         const result = await deps.ai.stream(
-          { config: input.aiConfig, prompt },
+          { config: input.aiConfig, prompt, signal },
           {
             onFirstDelta: () => {},
             onDelta: delta => {
