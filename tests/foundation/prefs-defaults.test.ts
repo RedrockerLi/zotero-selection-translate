@@ -5,7 +5,14 @@ import {
   DEFAULT_SENTENCE_PROMPT,
   DEFAULT_WORD_PROMPT,
 } from '../../src/foundation/defaults'
-import { DEFAULT_AI_PROTOCOL, DEFAULT_TARGET_LANGUAGE } from '../../src/foundation/constants'
+import {
+  DEFAULT_AI_PROTOCOL,
+  DEFAULT_TARGET_LANGUAGE,
+  PREF_KEYS,
+  PREF_PREFIX,
+} from '../../src/foundation/constants'
+
+const prefName = (shortKey: string): string => `${PREF_PREFIX}${shortKey}`
 
 const root = path.resolve(__dirname, '../..')
 
@@ -18,24 +25,13 @@ describe('prefs.js defaults', () => {
       values[name] = value
     })
 
-    expect(Object.keys(values)).toEqual([
-      'extensions.zotero.zoteroSelectionTranslate.targetLanguage',
-      'extensions.zotero.zoteroSelectionTranslate.ai.protocol',
-      'extensions.zotero.zoteroSelectionTranslate.ai.baseUrl',
-      'extensions.zotero.zoteroSelectionTranslate.ai.model',
-      'extensions.zotero.zoteroSelectionTranslate.ai.prompt.word',
-      'extensions.zotero.zoteroSelectionTranslate.ai.prompt.sentence',
-    ])
-    expect(values['extensions.zotero.zoteroSelectionTranslate.targetLanguage'])
-      .toBe(DEFAULT_TARGET_LANGUAGE)
-    expect(values['extensions.zotero.zoteroSelectionTranslate.ai.protocol'])
-      .toBe(DEFAULT_AI_PROTOCOL)
-    expect(values['extensions.zotero.zoteroSelectionTranslate.ai.baseUrl']).toBe('')
-    expect(values['extensions.zotero.zoteroSelectionTranslate.ai.model']).toBe('')
-    expect(values['extensions.zotero.zoteroSelectionTranslate.ai.prompt.word'])
-      .toBe(DEFAULT_WORD_PROMPT)
-    expect(values['extensions.zotero.zoteroSelectionTranslate.ai.prompt.sentence'])
-      .toBe(DEFAULT_SENTENCE_PROMPT)
+    expect(Object.keys(values)).toEqual(Object.values(PREF_KEYS).map(prefName))
+    expect(values[prefName(PREF_KEYS.targetLanguage)]).toBe(DEFAULT_TARGET_LANGUAGE)
+    expect(values[prefName(PREF_KEYS.protocol)]).toBe(DEFAULT_AI_PROTOCOL)
+    expect(values[prefName(PREF_KEYS.baseUrl)]).toBe('')
+    expect(values[prefName(PREF_KEYS.model)]).toBe('')
+    expect(values[prefName(PREF_KEYS.wordPrompt)]).toBe(DEFAULT_WORD_PROMPT)
+    expect(values[prefName(PREF_KEYS.sentencePrompt)]).toBe(DEFAULT_SENTENCE_PROMPT)
   })
 
   it('never stores credentials in prefs', async () => {
