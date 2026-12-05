@@ -89,8 +89,10 @@ const app = manifest.applications?.zotero
 if (!app?.id || !app.strict_min_version || app.strict_max_version !== '*') {
   fail('manifest applications.zotero fields are invalid')
 }
+if (typeof app.update_url !== 'string' || !app.update_url.startsWith('https://')) {
+  fail('manifest applications.zotero.update_url must be an https URL')
+}
 if (!manifest.icons?.['48'] || !manifest.icons?.['96']) fail('manifest icons are required')
-if (manifest.update_url) fail('manifest must not declare update_url')
 
 async function collect(directory, prefix = '') {
   const result = new Map()

@@ -33,20 +33,35 @@ describe('build configuration', () => {
     expect(tsconfig.compilerOptions.lib).toContain('DOM')
   })
 
-  it('declares a valid Zotero manifest without update_url', async () => {
+  it('declares the manifest fields Zotero requires for installation', async () => {
     const manifest = await json<Record<string, unknown>>('src/static/manifest.json')
     expect(manifest.manifest_version).toBe(2)
     expect(manifest.name).toBeTruthy()
-    expect(manifest.update_url).toBeUndefined()
     const applications = manifest.applications as {
-      zotero: { id: string; strict_min_version: string; strict_max_version: string }
+      zotero: {
+        id: string
+        update_url: string
+        strict_min_version: string
+        strict_max_version: string
+      }
     }
+    // Zotero 10's Extension.sys.mjs rejects manifests missing any of these.
     expect(applications.zotero.id).toBe('zotero-selection-translate@example.com')
+    expect(applications.zotero.update_url).toBe(
+      'https://raw.githubusercontent.com/RedrockerLi/zotero-translate/main/update.json',
+    )
     expect(applications.zotero.strict_min_version).toBe('10.0')
     expect(applications.zotero.strict_max_version).toBe('*')
     const icons = manifest.icons as Record<string, string>
     expect(icons['48']).toBe('icons/icon-48.png')
     expect(icons['96']).toBe('icons/icon-96.png')
+  })
+
+  it('ships an empty update manifest for the plugin ID', async () => {
+    const update = await json<{
+      addons: Record<string, { updates: unknown[] }>
+    }>('update.json')
+    expect(update.addons['zotero-selection-translate@example.com'].updates).toEqual([])
   })
 
   it('ships every required static asset', async () => {
