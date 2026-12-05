@@ -1,1 +1,5 @@
 spec
+node_modules/
+dist/
+coverage/
+.claude/

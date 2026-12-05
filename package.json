@@ -1,0 +1,25 @@
+{
+  "name": "zotero-selection-translate",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Zotero reader selection translation plugin",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json --noEmit",
+    "test": "vitest run",
+    "test:unit": "vitest run tests/units",
+    "test:e2e": "npm run build && vitest run --config vitest.e2e.config.ts",
+    "build": "node scripts/build.mjs",
+    "pack": "node scripts/build.mjs",
+    "verify": "npm run typecheck && npm run test"
+  },
+  "devDependencies": {
+    "@types/jsdom": "21.1.7",
+    "@types/node": "22.20.7",
+    "esbuild": "0.25.10",
+    "fflate": "0.8.2",
+    "jsdom": "26.1.0",
+    "typescript": "5.9.3",
+    "vitest": "3.2.4"
+  }
+}

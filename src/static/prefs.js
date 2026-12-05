@@ -1,0 +1,6 @@
+pref("extensions.zotero.zoteroSelectionTranslate.targetLanguage", "zh-Hans");
+pref("extensions.zotero.zoteroSelectionTranslate.ai.protocol", "openai-chat");
+pref("extensions.zotero.zoteroSelectionTranslate.ai.baseUrl", "");
+pref("extensions.zotero.zoteroSelectionTranslate.ai.model", "");
+pref("extensions.zotero.zoteroSelectionTranslate.ai.prompt.word", "Explain only the marked occurrence in the sentence.\nA dictionary reference may be provided below. If it is available, choose the lemma and sense ID that best fit the sentence.\nUse the selected sense's dictionary definition for english_definition when the sense is valid.\nIf the reference is unavailable or no sense applies, write a concise English definition yourself.\nIf the sentence is unavailable, use the most common meaning of the word.\nWrite meaning_in_context in {{target_language}}; keep it short and do not include the part of speech in the meaning.\nWord: {{word}}\nSentence: {{sentence}}\nDictionary reference:\n{{dictionary}}");
+pref("extensions.zotero.zoteroSelectionTranslate.ai.prompt.sentence", "Translate the following text into {{target_language}}.\nPreserve meaning, tone, and paragraph breaks. Do not add explanations.\nText:\n{{text}}");

@@ -1,0 +1,17 @@
+{
+  "manifest_version": 2,
+  "name": "Zotero 划词翻译",
+  "version": "0.1.0",
+  "description": "阅读器划词翻译",
+  "applications": {
+    "zotero": {
+      "id": "zotero-selection-translate@example.com",
+      "strict_min_version": "10.0",
+      "strict_max_version": "*"
+    }
+  },
+  "icons": {
+    "48": "icons/icon-48.png",
+    "96": "icons/icon-96.png"
+  }
+}
