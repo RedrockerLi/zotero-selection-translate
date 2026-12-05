@@ -227,10 +227,10 @@ export function createWordPipeline(deps: WordPipelineDeps): WordPipeline {
       events.emit({ type: 'word-ai-pending', result: stageResult })
       if (signal.aborted) return
 
-      const reference = deps.mw.buildReference(dictionaryResult, displayWord)
+      const reference = deps.mw.buildReference(dictionaryResult, word)
       const prompt = deps.prompt.buildWordPrompt({
         template: input.settings.wordPrompt,
-        word: displayWord,
+        word,
         sentence: input.context.sentence,
         dictionary: reference,
         targetLanguage,

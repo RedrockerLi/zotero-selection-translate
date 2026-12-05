@@ -507,12 +507,12 @@ describe('word pipeline', () => {
     expect(harness.dictionary.calls[0]?.word).toBe('Went')
     expect(harness.prompt.buildInputs[0]).toEqual({
       template: defaultSettings.wordPrompt,
-      word: 'Went.',
+      word: 'Went',
       sentence: 'We went home.',
       dictionary: reference,
       targetLanguage: 'zh-Hans',
     })
-    expect(harness.ai.calls[0]?.prompt).toBe('PROMPT:Went.')
+    expect(harness.ai.calls[0]?.prompt).toBe('PROMPT:Went')
 
     const ready = pickEvent(harness.events, 'word-dict-ready')
     expect(ready.result.word).toBe('Went')
