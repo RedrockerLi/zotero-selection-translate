@@ -1,0 +1,64 @@
+import { createError, isPluginError } from '../foundation/errors'
+import type {
+  AiClient,
+  CredentialsService,
+  PromptEngine,
+  TestConnectionInput,
+  TestConnectionResult,
+} from '../foundation/interfaces'
+import type { Logger } from '../foundation/ports'
+
+/**
+ * Minimal sentence translation used by the settings pane. It never stores the
+ * output and only reports success plus elapsed time until the first delta.
+ */
+export function createTestConnection(deps: {
+  ai: AiClient
+  prompt: PromptEngine
+  credentials: CredentialsService
+  logger?: Logger
+}): (input: TestConnectionInput) => Promise<TestConnectionResult> {
+  return async (input: TestConnectionInput): Promise<TestConnectionResult> => {
+    const { settings } = input
+    const key = (input.apiKey ?? (await deps.credentials.get('ai')) ?? '').trim()
+    if (!settings.ai.baseUrl.trim() || !settings.ai.model.trim() || !key) {
+      return {
+        ok: false,
+        error: createError({
+          stage: 'settings',
+          code: 'settings-incomplete',
+          messageKey: 'prefs-error-incomplete-ai',
+        }).app,
+      }
+    }
+    try {
+      const prompt = deps.prompt.renderTestPrompt(
+        settings.sentencePrompt,
+        settings.targetLanguage,
+      )
+      const result = await deps.ai.testConnection({
+        config: {
+          protocol: settings.ai.protocol,
+          baseUrl: settings.ai.baseUrl,
+          model: settings.ai.model,
+          apiKey: key,
+        },
+        prompt,
+      })
+      deps.logger?.debug('test-connection-result', { ok: true })
+      return { ok: true, elapsedMs: result.elapsedMs }
+    }
+    catch (error) {
+      deps.logger?.debug('test-connection-failed', {})
+      if (isPluginError(error)) return { ok: false, error: error.app }
+      return {
+        ok: false,
+        error: createError({
+          stage: 'ai',
+          code: 'unknown',
+          messageKey: 'error-unknown',
+        }).app,
+      }
+    }
+  }
+}
