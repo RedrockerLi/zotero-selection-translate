@@ -74,7 +74,7 @@ function resolveFetch(): typeof fetch | undefined {
   return undefined
 }
 
-function buildRuntime(params: StartupParams): Runtime {
+async function buildRuntime(params: StartupParams): Promise<Runtime> {
   const logger = createLogger()
   const clock = createClock()
   const facade = createZoteroFacade()
@@ -89,6 +89,9 @@ function buildRuntime(params: StartupParams): Runtime {
   const settings = createSettingsService({ prefs, promptEngine: prompt, logger })
 
   const dataDir = file.join(facade.getDataDirectory(), DATA_DIR_NAME)
+  // The cache database is opened when its connection is constructed, so the
+  // directory must exist before the cache service is built.
+  await file.makeDir(dataDir)
   const credentials = createCredentialsService({
     dataDir,
     file,
@@ -228,7 +231,7 @@ export async function start(params: StartupParams): Promise<void> {
     }
     runtime = null
   }
-  const next = buildRuntime(params)
+  const next = await buildRuntime(params)
   runtime = next
   await next.lifecycle.startup(params)
 }
@@ -249,7 +252,7 @@ export async function uninstall(): Promise<void> {
   }
   // Uninstall may run without a prior startup in this session. Build a
   // runtime whose services can clean up without registering anything.
-  const fallback = buildRuntime({
+  const fallback = await buildRuntime({
     id: PLUGIN_ID,
     version: createZoteroFacade().getVersion(),
     rootURI: '',
