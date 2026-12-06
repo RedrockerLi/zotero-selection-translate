@@ -43,8 +43,8 @@ describe('built preferences pane', () => {
         baseUrl: 'https://ai.example.test/v1',
         model: 'test-model',
       },
-      wordPrompt: 'Word {{word}} Sentence {{sentence}} Dictionary {{dictionary}} Language {{target_language}}',
-      sentencePrompt: 'Text {{text}} Language {{target_language}}',
+      dictionaryPrompt: 'Word {{word}} Sentence {{sentence}} Dictionary {{dictionary}} Language {{target_language}}',
+      plainPrompt: 'Text {{text}} Language {{target_language}}',
       version: 0,
     }
     const status = { configured: true, masked: '-key', backend: 'os-key-store', sessionOnly: false }
@@ -56,10 +56,10 @@ describe('built preferences pane', () => {
           return { ok: true, value: undefined }
         },
         saveTargetLanguage: () => ({ ok: true, value: undefined }),
-        saveWordPrompt: () => ({ ok: true, value: undefined }),
-        saveSentencePrompt: () => ({ ok: true, value: undefined }),
-        resetWordPrompt: () => {},
-        resetSentencePrompt: () => {},
+        saveDictionaryPrompt: () => ({ ok: true, value: undefined }),
+        savePlainPrompt: () => ({ ok: true, value: undefined }),
+        resetDictionaryPrompt: () => {},
+        resetPlainPrompt: () => {},
       },
       credentials: {
         status: async () => ({ ...status }),

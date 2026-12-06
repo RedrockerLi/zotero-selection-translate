@@ -165,6 +165,10 @@ export class FakeMwTools implements MwTools {
     throw new Error('FakeMwTools.assemble is not used')
   }
 
+  assemblePlain(): never {
+    throw new Error('FakeMwTools.assemblePlain is not used')
+  }
+
   pronunciationUrl(): undefined {
     return undefined
   }

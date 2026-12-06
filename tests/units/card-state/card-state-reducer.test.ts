@@ -814,6 +814,26 @@ describe('不可变与注记去重', () => {
     expect(complete.notes).toEqual([{ key: 'note-dictionary-stale' }])
   })
 
+  it('word-complete 清除词典阶段的暂定注记', () => {
+    const dictionaryResult = dictionaryResultFixture('stale-cache')
+    const stageResult = wordResultFixture({
+      dictionaryStatus: 'stale-cache',
+      dictionaryNote: 'note-dictionary-stale',
+    })
+    const ready = reducer.reduce(dictLoadingState(), {
+      type: 'word-dict-ready',
+      result: stageResult,
+      dictionaryResult,
+      retryable: false,
+      retryScope: 'ai',
+    })
+    expect(ready.notes).toEqual([{ key: 'note-dictionary-stale' }])
+
+    const finalResult = wordResultFixture({ dictionaryStatus: 'stale-cache' })
+    const complete = reducer.reduce(ready, { type: 'word-complete', result: finalResult })
+    expect(complete.notes).toEqual([])
+  })
+
   it('每次 reduce 都产生新的 notes 数组', () => {
     const state = connectingState()
     const next = reducer.reduce(state, { type: 'sentence-delta', text: '你' })

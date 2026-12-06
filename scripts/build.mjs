@@ -74,6 +74,7 @@ const required = [
   'content/preferences.js',
   'content/preferences.css',
   'content/icon.svg',
+  'content/mw-logo.png',
   'icons/icon-48.png',
   'icons/icon-96.png',
   'locale/zh-CN/zotero-selection-translate.ftl',

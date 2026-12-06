@@ -55,8 +55,8 @@ describe('MW tools end to end', () => {
 
   it('assembles AI-only results when the dictionary is unavailable', () => {
     const tools = createMwTools()
-    const result = tools.assemble(
-      wordPayload({ lemma: 'go', context_sense_id: '', english_definition: 'AI definition' }),
+    const result = tools.assemblePlain(
+      'AI definition',
       {
         status: 'no-entry',
         available: false,
@@ -71,12 +71,13 @@ describe('MW tools end to end', () => {
     expect(result).toMatchObject({
       word: 'went',
       displayWord: 'went',
-      lemma: 'go',
-      englishDefinition: 'AI definition',
+      lemma: 'went',
+      meaningInContext: 'AI definition',
       dictionaryStatus: 'no-entry',
       dictionaryNote: 'note-dictionary-no-entry',
       usedDictionary: false,
     })
+    expect(result.englishDefinition).toBeUndefined()
     expect(result.ipa).toBeUndefined()
     expect(result.audioUrl).toBeUndefined()
     expect(tools.buildReference({

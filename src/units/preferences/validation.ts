@@ -1,7 +1,7 @@
 import { AI_PROTOCOLS, LIMITS, TARGET_LANGUAGES } from '../../foundation/constants'
 import {
-  SENTENCE_PROMPT_VARIABLES,
-  WORD_PROMPT_VARIABLES,
+  DICTIONARY_PROMPT_VARIABLES,
+  PLAIN_PROMPT_VARIABLES,
 } from '../../foundation/defaults'
 import type { L10nKey } from '../../foundation/l10n'
 import type {
@@ -21,13 +21,13 @@ export const PREFS_FIELD = {
   protocol: 'protocol',
   baseUrl: 'baseUrl',
   model: 'model',
-  wordPrompt: 'wordPrompt',
-  sentencePrompt: 'sentencePrompt',
+  dictionaryPrompt: 'dictionaryPrompt',
+  plainPrompt: 'plainPrompt',
   apiKey: 'apiKey',
   mwKey: 'mwKey',
 } as const
 
-export type PromptKind = 'word' | 'sentence'
+export type PromptKind = 'dictionary' | 'plain'
 
 export interface AiConnectionForm {
   protocol: string
@@ -187,13 +187,13 @@ export function validateModelValue(value: unknown): ValidationResult<string> {
 }
 
 const PROMPT_VARIABLES: Record<PromptKind, readonly string[]> = {
-  word: WORD_PROMPT_VARIABLES.map(placeholder => placeholder.slice(2, -2)),
-  sentence: SENTENCE_PROMPT_VARIABLES.map(placeholder => placeholder.slice(2, -2)),
+  dictionary: DICTIONARY_PROMPT_VARIABLES.map(placeholder => placeholder.slice(2, -2)),
+  plain: PLAIN_PROMPT_VARIABLES.map(placeholder => placeholder.slice(2, -2)),
 }
 
 const PROMPT_FIELD: Record<PromptKind, string> = {
-  word: PREFS_FIELD.wordPrompt,
-  sentence: PREFS_FIELD.sentencePrompt,
+  dictionary: PREFS_FIELD.dictionaryPrompt,
+  plain: PREFS_FIELD.plainPrompt,
 }
 
 /** Same placeholder grammar as foundation replaceTemplateVariables. */

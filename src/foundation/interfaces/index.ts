@@ -11,6 +11,7 @@ import type {
   CredentialName,
   CredentialStatus,
   DetectedLanguage,
+  DictionaryAiPayload,
   DictionaryLookup,
   DictionaryResult,
   ErrorShape,
@@ -26,7 +27,6 @@ import type {
   TargetLanguage,
   TranslationContext,
   ValidationResult,
-  WordAiPayload,
   WordContext,
   WordInput,
   WordResult,
@@ -46,10 +46,10 @@ export interface SettingsService {
     baseUrl: string
     model: string
   }): ValidationResult<void>
-  saveWordPrompt(value: string): ValidationResult<void>
-  saveSentencePrompt(value: string): ValidationResult<void>
-  resetWordPrompt(): void
-  resetSentencePrompt(): void
+  saveDictionaryPrompt(value: string): ValidationResult<void>
+  savePlainPrompt(value: string): ValidationResult<void>
+  resetDictionaryPrompt(): void
+  resetPlainPrompt(): void
   subscribe(callback: (snapshot: SettingsSnapshot) => void): () => void
   dispose(): void
 }
@@ -106,7 +106,12 @@ export interface MwTools {
   normalize(query: string, raw: unknown): DictionaryLookup
   buildReference(result: DictionaryResult, word: string): unknown
   assemble(
-    payload: WordAiPayload,
+    payload: DictionaryAiPayload,
+    result: DictionaryResult,
+    originalWord: string,
+  ): WordResult
+  assemblePlain(
+    meaning: string,
     result: DictionaryResult,
     originalWord: string,
   ): WordResult
@@ -125,22 +130,23 @@ export interface AudioService {
 }
 
 export interface PromptEngine {
-  validateWordPrompt(template: string): ValidationResult<void>
-  validateSentencePrompt(template: string): ValidationResult<void>
-  buildWordPrompt(input: {
+  validateDictionaryPrompt(template: string): ValidationResult<void>
+  validatePlainPrompt(template: string): ValidationResult<void>
+  buildDictionaryPrompt(input: {
     template: string
     word: string
     sentence: string | null
     dictionary: unknown
     targetLanguage: TargetLanguage
   }): string
-  buildSentencePrompt(input: {
+  buildPlainPrompt(input: {
     template: string
-    text: string
+    selection: string
+    context: string | null
     targetLanguage: TargetLanguage
   }): string
   renderTestPrompt(template: string, targetLanguage: TargetLanguage): string
-  parseWordResponse(text: string): ValidationResult<WordAiPayload>
+  parseDictionaryResponse(text: string): ValidationResult<DictionaryAiPayload>
 }
 
 export interface SseParser {

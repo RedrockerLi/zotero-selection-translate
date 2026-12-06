@@ -116,14 +116,13 @@ describe('preferences.xhtml structure', () => {
       'Русский',
     ])
 
-    expect(document.getElementById('prefs-word-prompt')?.localName).toBe('textarea')
-    expect(document.getElementById('prefs-sentence-prompt')?.localName).toBe('textarea')
-    expect(document.getElementById('prefs-restore-default-word')).toBeTruthy()
-    expect(document.getElementById('prefs-restore-default-sentence')).toBeTruthy()
-    expect(document.getElementById('prefs-response-schema')?.localName).toBe('pre')
-    expect(document.getElementById('prefs-response-schema')?.getAttribute('aria-readonly')).toBe(
-      'true',
-    )
+    expect(document.getElementById('prefs-dictionary-prompt')?.localName).toBe('textarea')
+    expect(document.getElementById('prefs-plain-prompt')?.localName).toBe('textarea')
+    expect(document.getElementById('prefs-restore-default-dictionary')).toBeTruthy()
+    expect(document.getElementById('prefs-restore-default-plain')).toBeTruthy()
+    expect(document.getElementById('prefs-response-schema')).toBeNull()
+    expect(document.querySelector('[data-l10n-id="prefs-base-url-hint"]')).toBeNull()
+    expect(document.querySelector('[data-l10n-id="prefs-api-key-hint"]')).toBeNull()
   })
 
   it('contains cache statistics, clear buttons, and the test-connection control', () => {
@@ -144,6 +143,7 @@ describe('preferences.xhtml structure', () => {
     expect(attribution).toBeTruthy()
     expect(attribution?.getAttribute('href')).toBe('https://www.learnersdictionary.com/')
     expect(attribution?.getAttribute('data-l10n-id')).toBe('card-attribution')
+    expect(root.querySelector('img.ztr-mw-logo')?.getAttribute('src')).toBe('mw-logo.png')
 
     const l10nIds = new Set(
       Array.from(root.querySelectorAll('[data-l10n-id]'))
@@ -155,8 +155,6 @@ describe('preferences.xhtml structure', () => {
       'about-license-text',
       'prefs-privacy',
       'about-privacy-text',
-      'about-ai-data-text',
-      'about-no-telemetry',
       'about-attribution-text',
     ]) {
       expect(l10nIds.has(key), key).toBe(true)

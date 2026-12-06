@@ -14,7 +14,7 @@ import type {
   SettingsSnapshot,
   TargetLanguage,
   ValidationResult,
-  WordAiPayload,
+  DictionaryAiPayload,
 } from '../../../src/foundation/types'
 
 export const AI_CONFIG: AiConfig = {
@@ -32,8 +32,8 @@ export function makeSettings(targetLanguage: TargetLanguage = 'zh-Hans'): Settin
       baseUrl: AI_CONFIG.baseUrl,
       model: AI_CONFIG.model,
     },
-    wordPrompt: 'WORD {{word}}',
-    sentencePrompt: 'Translate {{text}} into {{target_language}}',
+    dictionaryPrompt: 'WORD {{word}}',
+    plainPrompt: 'Translate {{selection}} into {{target_language}}; context: {{context}}',
     version: 1,
   }
 }
@@ -51,28 +51,29 @@ export function makeInput(
 
 export interface SentencePromptCall {
   template: string
-  text: string
+  selection: string
+  context: string | null
   targetLanguage: TargetLanguage
 }
 
-/** 记录 buildSentencePrompt 入参；不参与语言检测或网络请求。 */
+/** 记录 buildPlainPrompt 入参；不参与语言检测或网络请求。 */
 export class RecordingPromptEngine implements PromptEngine {
   readonly sentenceCalls: SentencePromptCall[] = []
 
-  buildSentencePrompt(input: SentencePromptCall): string {
+  buildPlainPrompt(input: SentencePromptCall): string {
     this.sentenceCalls.push({ ...input })
-    return `sentence-prompt:${input.targetLanguage}\n${input.text}`
+    return `sentence-prompt:${input.targetLanguage}\n${input.selection}`
   }
 
-  validateWordPrompt(): ValidationResult<void> {
+  validateDictionaryPrompt(): ValidationResult<void> {
     return { ok: true, value: undefined }
   }
 
-  validateSentencePrompt(): ValidationResult<void> {
+  validatePlainPrompt(): ValidationResult<void> {
     return { ok: true, value: undefined }
   }
 
-  buildWordPrompt(): string {
+  buildDictionaryPrompt(): string {
     return ''
   }
 
@@ -80,7 +81,7 @@ export class RecordingPromptEngine implements PromptEngine {
     return ''
   }
 
-  parseWordResponse(): ValidationResult<WordAiPayload> {
+  parseDictionaryResponse(): ValidationResult<DictionaryAiPayload> {
     return {
       ok: false,
       errors: [{ field: 'unused', code: 'unused', messageKey: 'error-unknown' }],

@@ -17,8 +17,8 @@ export const SETTINGS_FIELD = {
   protocol: 'protocol',
   baseUrl: 'baseUrl',
   model: 'model',
-  wordPrompt: 'wordPrompt',
-  sentencePrompt: 'sentencePrompt',
+  dictionaryPrompt: 'dictionaryPrompt',
+  plainPrompt: 'plainPrompt',
 } as const
 
 export interface NormalizedAiConnection {

@@ -45,16 +45,16 @@ export const DEFAULT_SETTINGS: SettingsSnapshot = {
     baseUrl: 'https://api.example.com/v1',
     model: 'gpt-test',
   },
-  wordPrompt: '{{word}} {{sentence}} {{dictionary}} {{target_language}}',
-  sentencePrompt: '{{text}} {{target_language}}',
+  dictionaryPrompt: '{{word}} {{sentence}} {{dictionary}} {{target_language}}',
+  plainPrompt: '{{text}} {{target_language}}',
   version: 1,
 }
 
 export interface SettingsOptions {
   targetLanguage?: TargetLanguage
   ai?: Partial<SettingsSnapshot['ai']>
-  wordPrompt?: string
-  sentencePrompt?: string
+  dictionaryPrompt?: string
+  plainPrompt?: string
   version?: number
 }
 
@@ -63,8 +63,8 @@ export function makeSettings(options: SettingsOptions = {}): SettingsSnapshot {
     ...DEFAULT_SETTINGS,
     ...(options.targetLanguage ? { targetLanguage: options.targetLanguage } : {}),
     ai: { ...DEFAULT_SETTINGS.ai, ...options.ai },
-    ...(options.wordPrompt !== undefined ? { wordPrompt: options.wordPrompt } : {}),
-    ...(options.sentencePrompt !== undefined ? { sentencePrompt: options.sentencePrompt } : {}),
+    ...(options.dictionaryPrompt !== undefined ? { dictionaryPrompt: options.dictionaryPrompt } : {}),
+    ...(options.plainPrompt !== undefined ? { plainPrompt: options.plainPrompt } : {}),
     ...(options.version !== undefined ? { version: options.version } : {}),
   }
 }
@@ -228,19 +228,19 @@ export class FakeSettings implements SettingsService {
     return { ok: true, value: undefined }
   }
 
-  saveWordPrompt(value: string): ValidationResult<void> {
-    this.current = { ...this.current, wordPrompt: value }
+  saveDictionaryPrompt(value: string): ValidationResult<void> {
+    this.current = { ...this.current, dictionaryPrompt: value }
     return { ok: true, value: undefined }
   }
 
-  saveSentencePrompt(value: string): ValidationResult<void> {
-    this.current = { ...this.current, sentencePrompt: value }
+  savePlainPrompt(value: string): ValidationResult<void> {
+    this.current = { ...this.current, plainPrompt: value }
     return { ok: true, value: undefined }
   }
 
-  resetWordPrompt(): void {}
+  resetDictionaryPrompt(): void {}
 
-  resetSentencePrompt(): void {}
+  resetPlainPrompt(): void {}
 
   subscribe(_callback: (snapshot: SettingsSnapshot) => void): () => void {
     return () => {}

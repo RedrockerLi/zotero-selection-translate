@@ -12,16 +12,16 @@ export const PREF_SHORT_KEYS = [
   'zoteroSelectionTranslate.ai.protocol',
   'zoteroSelectionTranslate.ai.baseUrl',
   'zoteroSelectionTranslate.ai.model',
-  'zoteroSelectionTranslate.ai.prompt.word',
-  'zoteroSelectionTranslate.ai.prompt.sentence',
+  'zoteroSelectionTranslate.ai.prompt.dictionary',
+  'zoteroSelectionTranslate.ai.prompt.plain',
 ] as const
 export const PREF_KEYS = {
   targetLanguage: PREF_SHORT_KEYS[0],
   protocol: PREF_SHORT_KEYS[1],
   baseUrl: PREF_SHORT_KEYS[2],
   model: PREF_SHORT_KEYS[3],
-  wordPrompt: PREF_SHORT_KEYS[4],
-  sentencePrompt: PREF_SHORT_KEYS[5],
+  dictionaryPrompt: PREF_SHORT_KEYS[4],
+  plainPrompt: PREF_SHORT_KEYS[5],
 } as const
 
 export const TARGET_LANGUAGES: readonly TargetLanguage[] = [

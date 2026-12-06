@@ -138,8 +138,8 @@ export const defaultSettings: SettingsSnapshot = {
     baseUrl: 'https://api.example.com/v1',
     model: 'test-model',
   },
-  wordPrompt: 'word prompt',
-  sentencePrompt: 'sentence prompt',
+  dictionaryPrompt: 'word prompt',
+  plainPrompt: 'sentence prompt',
   version: 4,
 }
 
@@ -177,14 +177,14 @@ export function createFakeSettings(
       }): ValidationResult<void> {
         return { ok: true, value: undefined }
       },
-      saveWordPrompt(_value: string): ValidationResult<void> {
+      saveDictionaryPrompt(_value: string): ValidationResult<void> {
         return { ok: true, value: undefined }
       },
-      saveSentencePrompt(_value: string): ValidationResult<void> {
+      savePlainPrompt(_value: string): ValidationResult<void> {
         return { ok: true, value: undefined }
       },
-      resetWordPrompt(): void {},
-      resetSentencePrompt(): void {},
+      resetDictionaryPrompt(): void {},
+      resetPlainPrompt(): void {},
       subscribe(): () => void {
         return () => {}
       },

@@ -256,8 +256,8 @@ describe('translation controller 日志隐私', () => {
     const harness = createHarness({ key: apiKey })
     harness.settings.current = {
       ...harness.settings.current,
-      wordPrompt: prompt,
-      sentencePrompt: prompt,
+      dictionaryPrompt: prompt,
+      plainPrompt: prompt,
     }
 
     harness.controller.translate(makeContext({

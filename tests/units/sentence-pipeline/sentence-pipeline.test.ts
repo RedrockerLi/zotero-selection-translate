@@ -163,11 +163,12 @@ describe('sentence pipeline selection limits', () => {
 
     expect(prompt.sentenceCalls).toHaveLength(1)
     expect(prompt.sentenceCalls[0]).toEqual({
-      template: input.settings.sentencePrompt,
-      text: trimmed,
+      template: input.settings.plainPrompt,
+      selection: trimmed,
+      context: '',
       targetLanguage: 'ja',
     })
-    expect(prompt.sentenceCalls[0].text).toHaveLength(trimmed.length)
+    expect(prompt.sentenceCalls[0].selection).toHaveLength(trimmed.length)
     expect(ai.calls).toEqual([{
       config: AI_CONFIG,
       prompt: `sentence-prompt:ja\n${trimmed}`,
@@ -449,7 +450,7 @@ describe('sentence pipeline privacy', () => {
 
     const serialized = JSON.stringify(logger.events)
     expect(serialized).not.toContain(text)
-    expect(serialized).not.toContain(prompt.sentenceCalls[0].text)
+    expect(serialized).not.toContain(prompt.sentenceCalls[0].selection)
   })
 
   it('sends only the selection text and target language to the prompt engine', async () => {
@@ -460,8 +461,9 @@ describe('sentence pipeline privacy', () => {
     await runOnce(pipeline, makeInput(text, 'zh-Hans'))
 
     expect(prompt.sentenceCalls[0]).toEqual({
-      template: makeSettings('zh-Hans').sentencePrompt,
-      text,
+      template: makeSettings('zh-Hans').plainPrompt,
+      selection: text,
+      context: '',
       targetLanguage: 'zh-Hans',
     })
     expect(ai.calls[0]).toEqual({

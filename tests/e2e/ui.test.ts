@@ -138,7 +138,7 @@ describe('card interaction', () => {
     assert.equal(second.doc.querySelectorAll('[data-ztr-card]').length, 1)
   })
 
-  it('uses theme variables and exposes an attribution link', async () => {
+  it('uses theme variables without a card attribution link', async () => {
     const created = await createHost()
     host = created.host
     dataDir = created.dataDir
@@ -148,10 +148,7 @@ describe('card interaction', () => {
     const style = scenario.doc.querySelector('style[data-ztr-card-style]')
     assert.ok(style)
     assert.match(style!.textContent ?? '', /var\(--/)
-    const attribution = role(scenario.doc, 'attribution')
-    assert.ok(attribution)
-    assert.equal(attribution!.tagName.toLowerCase(), 'a')
-    assert.match(attribution!.getAttribute('href') ?? '', /learnersdictionary\.com/)
+    assert.equal(role(scenario.doc, 'attribution'), null)
     assert.equal(card(scenario.doc)?.getAttribute('role'), 'dialog')
     assert.equal(card(scenario.doc)?.getAttribute('aria-live'), null)
   })

@@ -1,4 +1,4 @@
-import { DICTIONARY, DOM, ERROR_CODES } from '../../foundation/constants'
+import { DOM, ERROR_CODES } from '../../foundation/constants'
 import type {
   CardPosition,
   CardView,
@@ -199,13 +199,6 @@ const CARD_STYLE = `
 [data-ztr-card] [data-ztr-role="note"][data-tone="info"] {
   color: var(--fill-secondary, #666);
 }
-[data-ztr-card] [data-ztr-role="attribution"] {
-  display: block;
-  margin-top: 8px;
-  color: var(--fill-tertiary, #777);
-  font-size: 11px;
-  overflow-wrap: anywhere;
-}
 [data-ztr-card] button {
   font: inherit;
   cursor: pointer;
@@ -351,22 +344,12 @@ export function createCardView(
   messagesEl.className = 'zt-card-status-area'
   messagesEl.hidden = true
 
-  const attributionLink = doc.createElement('a')
-  attributionLink.className = 'zt-card-attribution'
-  attributionLink.setAttribute(DOM.roleAttr, 'attribution')
-  attributionLink.setAttribute('href', DICTIONARY.attributionUrl)
-  attributionLink.setAttribute('target', '_blank')
-  attributionLink.setAttribute('rel', 'noopener noreferrer')
-  attributionLink.textContent = t('card-attribution')
-  attributionLink.hidden = true
-
   body.append(
     pronunciationRow,
     meaningSection,
     definitionSection,
     translationSection,
     messagesEl,
-    attributionLink,
   )
 
   const footer = doc.createElement('div')
@@ -587,7 +570,6 @@ export function createCardView(
 
     renderMessages(collectMessages(state))
 
-    setVisible(attributionLink, showWordContent && state.usedDictionary)
     setVisible(retryButton, state.canRetry)
     setVisible(settingsButton, state.canOpenSettings)
     setVisible(footer, state.canRetry || state.canOpenSettings)

@@ -6,8 +6,8 @@ import {
   PREF_KEYS,
 } from '../../../src/foundation/constants'
 import {
-  DEFAULT_SENTENCE_PROMPT,
-  DEFAULT_WORD_PROMPT,
+  DEFAULT_PLAIN_PROMPT,
+  DEFAULT_DICTIONARY_PROMPT,
 } from '../../../src/foundation/defaults'
 import type { FieldError, ValidationResult } from '../../../src/foundation/types'
 import { createSettingsService } from '../../../src/units/settings'
@@ -71,8 +71,8 @@ describe('settings service defaults and snapshots', () => {
         baseUrl: '',
         model: '',
       },
-      wordPrompt: DEFAULT_WORD_PROMPT,
-      sentencePrompt: DEFAULT_SENTENCE_PROMPT,
+      dictionaryPrompt: DEFAULT_DICTIONARY_PROMPT,
+      plainPrompt: DEFAULT_PLAIN_PROMPT,
       version: 0,
     })
   })
@@ -83,8 +83,8 @@ describe('settings service defaults and snapshots', () => {
       [PREF_KEYS.protocol]: 'not-a-protocol',
       [PREF_KEYS.baseUrl]: 42,
       [PREF_KEYS.model]: null,
-      [PREF_KEYS.wordPrompt]: '   ',
-      [PREF_KEYS.sentencePrompt]: 7,
+      [PREF_KEYS.dictionaryPrompt]: '   ',
+      [PREF_KEYS.plainPrompt]: 7,
     })
 
     const snapshot = service.snapshot()
@@ -92,8 +92,8 @@ describe('settings service defaults and snapshots', () => {
     expect(snapshot.ai.protocol).toBe(DEFAULT_AI_PROTOCOL)
     expect(snapshot.ai.baseUrl).toBe('')
     expect(snapshot.ai.model).toBe('')
-    expect(snapshot.wordPrompt).toBe(DEFAULT_WORD_PROMPT)
-    expect(snapshot.sentencePrompt).toBe(DEFAULT_SENTENCE_PROMPT)
+    expect(snapshot.dictionaryPrompt).toBe(DEFAULT_DICTIONARY_PROMPT)
+    expect(snapshot.plainPrompt).toBe(DEFAULT_PLAIN_PROMPT)
   })
 
   it('reads prefs on every snapshot and returns an isolated fresh object', () => {
@@ -109,9 +109,9 @@ describe('settings service defaults and snapshots', () => {
     expect(service.snapshot().ai.model).toBe('live-model')
 
     first.ai.model = 'mutated'
-    first.wordPrompt = 'mutated'
+    first.dictionaryPrompt = 'mutated'
     expect(service.snapshot().ai.model).toBe('live-model')
-    expect(service.snapshot().wordPrompt).toBe(DEFAULT_WORD_PROMPT)
+    expect(service.snapshot().dictionaryPrompt).toBe(DEFAULT_DICTIONARY_PROMPT)
   })
 
   it('keeps an in-flight snapshot unchanged when a later save happens', () => {
@@ -303,16 +303,16 @@ describe('AI connection', () => {
       baseUrl: 'https://api.example.com',
       model: 'claude-sonnet-4',
     })
-    service.saveWordPrompt('word {{word}} {{sentence}} {{dictionary}} {{target_language}}')
-    service.saveSentencePrompt('text {{text}} {{target_language}}')
+    service.saveDictionaryPrompt('word {{word}} {{sentence}} {{dictionary}} {{target_language}}')
+    service.savePlainPrompt('text {{text}} {{target_language}}')
 
     expect(Object.keys(prefs.snapshot()).sort()).toEqual([
       PREF_KEYS.targetLanguage,
       PREF_KEYS.protocol,
       PREF_KEYS.baseUrl,
       PREF_KEYS.model,
-      PREF_KEYS.wordPrompt,
-      PREF_KEYS.sentencePrompt,
+      PREF_KEYS.dictionaryPrompt,
+      PREF_KEYS.plainPrompt,
     ].sort())
   })
 })
@@ -322,12 +322,12 @@ describe('prompts', () => {
     const { prefs, service, engine } = create()
     const prompt = 'Use {{target_language}} for {{word}} in {{sentence}} with {{dictionary}}'
 
-    const result = service.saveWordPrompt(prompt)
+    const result = service.saveDictionaryPrompt(prompt)
 
     expect(result).toEqual({ ok: true, value: undefined })
     expect(engine.wordCalls).toEqual([prompt])
-    expect(prefs.get(PREF_KEYS.wordPrompt)).toBe(prompt)
-    expect(service.snapshot().wordPrompt).toBe(prompt)
+    expect(prefs.get(PREF_KEYS.dictionaryPrompt)).toBe(prompt)
+    expect(service.snapshot().dictionaryPrompt).toBe(prompt)
     expect(service.snapshot().version).toBe(1)
   })
 
@@ -345,16 +345,16 @@ describe('prompts', () => {
       )],
     })
 
-    const errors = expectFailure(service.saveWordPrompt('Explain {{word}}'))
+    const errors = expectFailure(service.saveDictionaryPrompt('Explain {{word}}'))
 
     expect(errors).toEqual([{
-      field: 'wordPrompt',
+      field: 'dictionaryPrompt',
       code: 'prompt-missing-variable',
       messageKey: 'prefs-error-prompt-missing-variable',
       params: { variable: '{{dictionary}}' },
     }])
-    expect(prefs.has(PREF_KEYS.wordPrompt)).toBe(false)
-    expect(service.snapshot().wordPrompt).toBe(DEFAULT_WORD_PROMPT)
+    expect(prefs.has(PREF_KEYS.dictionaryPrompt)).toBe(false)
+    expect(service.snapshot().dictionaryPrompt).toBe(DEFAULT_DICTIONARY_PROMPT)
     expect(service.snapshot().version).toBe(0)
     expect(listener).not.toHaveBeenCalled()
     expect(logger.events).toEqual([])
@@ -368,25 +368,25 @@ describe('prompts', () => {
 
     let result: ValidationResult<void> | undefined
     expect(() => {
-      result = service.saveSentencePrompt('Translate {{text}} to {{target_language}}')
+      result = service.savePlainPrompt('Translate {{text}} to {{target_language}}')
     }).not.toThrow()
 
     const errors = expectFailure(result as ValidationResult<void>)
     expect(errors[0]).toMatchObject({
-      field: 'sentencePrompt',
+      field: 'plainPrompt',
       messageKey: 'error-settings-invalid',
     })
-    expect(prefs.has(PREF_KEYS.sentencePrompt)).toBe(false)
+    expect(prefs.has(PREF_KEYS.plainPrompt)).toBe(false)
     expect(logger.has('error', 'settings.prompt-validation-failed')).toBe(true)
   })
 
   it('rejects a non-string prompt without calling the engine', () => {
     const { prefs, service, engine } = create()
 
-    const errors = expectFailure(service.saveWordPrompt(42 as never))
+    const errors = expectFailure(service.saveDictionaryPrompt(42 as never))
 
     expect(errors[0]).toMatchObject({
-      field: 'wordPrompt',
+      field: 'dictionaryPrompt',
       messageKey: 'error-settings-invalid',
     })
     expect(engine.wordCalls).toEqual([])
@@ -397,25 +397,25 @@ describe('prompts', () => {
     const { prefs, service } = create()
     const listener = vi.fn()
     service.subscribe(listener)
-    service.saveWordPrompt('custom word {{word}} {{sentence}} {{dictionary}} {{target_language}}')
-    service.saveSentencePrompt('custom sentence {{text}} {{target_language}}')
+    service.saveDictionaryPrompt('custom word {{word}} {{sentence}} {{dictionary}} {{target_language}}')
+    service.savePlainPrompt('custom sentence {{text}} {{target_language}}')
 
-    service.resetWordPrompt()
-    expect(prefs.get(PREF_KEYS.wordPrompt)).toBe(DEFAULT_WORD_PROMPT)
-    expect(service.snapshot().wordPrompt).toBe(DEFAULT_WORD_PROMPT)
+    service.resetDictionaryPrompt()
+    expect(prefs.get(PREF_KEYS.dictionaryPrompt)).toBe(DEFAULT_DICTIONARY_PROMPT)
+    expect(service.snapshot().dictionaryPrompt).toBe(DEFAULT_DICTIONARY_PROMPT)
 
-    service.resetSentencePrompt()
-    expect(prefs.get(PREF_KEYS.sentencePrompt)).toBe(DEFAULT_SENTENCE_PROMPT)
-    expect(service.snapshot().sentencePrompt).toBe(DEFAULT_SENTENCE_PROMPT)
+    service.resetPlainPrompt()
+    expect(prefs.get(PREF_KEYS.plainPrompt)).toBe(DEFAULT_PLAIN_PROMPT)
+    expect(service.snapshot().plainPrompt).toBe(DEFAULT_PLAIN_PROMPT)
 
     expect(service.snapshot().version).toBe(4)
     expect(listener).toHaveBeenCalledTimes(4)
-    expect(listener.mock.calls[3]?.[0].wordPrompt).toBe(DEFAULT_WORD_PROMPT)
-    expect(listener.mock.calls[3]?.[0].sentencePrompt).toBe(DEFAULT_SENTENCE_PROMPT)
+    expect(listener.mock.calls[3]?.[0].dictionaryPrompt).toBe(DEFAULT_DICTIONARY_PROMPT)
+    expect(listener.mock.calls[3]?.[0].plainPrompt).toBe(DEFAULT_PLAIN_PROMPT)
   })
 
   it('swallows prefs write failures while restoring defaults', () => {
-    const prefs = new FailingSetPrefs(key => key === PREF_KEYS.wordPrompt)
+    const prefs = new FailingSetPrefs(key => key === PREF_KEYS.dictionaryPrompt)
     const logger = new RecordingLogger()
     const service = createSettingsService({
       prefs,
@@ -423,8 +423,8 @@ describe('prompts', () => {
       logger,
     })
 
-    expect(() => service.resetWordPrompt()).not.toThrow()
-    expect(() => service.resetSentencePrompt()).not.toThrow()
+    expect(() => service.resetDictionaryPrompt()).not.toThrow()
+    expect(() => service.resetPlainPrompt()).not.toThrow()
     expect(logger.has('error', 'settings.pref-write-failed')).toBe(true)
   })
 })
@@ -593,8 +593,8 @@ describe('prefs failures', () => {
         baseUrl: '',
         model: '',
       },
-      wordPrompt: DEFAULT_WORD_PROMPT,
-      sentencePrompt: DEFAULT_SENTENCE_PROMPT,
+      dictionaryPrompt: DEFAULT_DICTIONARY_PROMPT,
+      plainPrompt: DEFAULT_PLAIN_PROMPT,
       version: 0,
     })
     expect(logger.has('warn', 'settings.pref-read-failed')).toBe(true)

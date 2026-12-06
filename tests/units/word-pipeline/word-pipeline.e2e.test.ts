@@ -54,9 +54,7 @@ describe('word pipeline end to end', () => {
     const payloadText = JSON.stringify({
       lemma: 'go',
       context_sense_id: 'go:1#0',
-      part_of_speech: 'verb',
       meaning_in_context: '去；前往',
-      english_definition: 'to move or travel to a place',
     })
     const assembled = makeWordResult({
       word: 'went',

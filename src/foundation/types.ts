@@ -55,8 +55,8 @@ export interface SettingsSnapshot {
     baseUrl: string
     model: string
   }
-  wordPrompt: string
-  sentencePrompt: string
+  dictionaryPrompt: string
+  plainPrompt: string
   version: number
 }
 
@@ -148,12 +148,10 @@ export interface DictionaryResult {
   messageKey: L10nKey
 }
 
-export interface WordAiPayload {
+export interface DictionaryAiPayload {
   lemma: string
   context_sense_id: string
-  part_of_speech: string
   meaning_in_context: string
-  english_definition: string
 }
 
 export interface WordResult {

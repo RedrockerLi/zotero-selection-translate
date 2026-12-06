@@ -34,7 +34,6 @@
                   placeholder="https://api.openai.com/v1"
                   autocomplete="off" spellcheck="false"/>
     </hbox>
-    <html:span class="ztr-hint" data-l10n-id="prefs-base-url-hint"></html:span>
     <html:span id="ztr-base-url-warning" class="ztr-warning" role="status"
                data-l10n-id="prefs-ai-warning-http" hidden="hidden"></html:span>
     <html:span id="ztr-error-base-url" class="ztr-field-error" role="alert" hidden="hidden"></html:span>
@@ -53,7 +52,6 @@
       <button id="prefs-api-key-save" data-l10n-id="prefs-api-key-save"></button>
       <button id="prefs-api-key-clear" data-l10n-id="prefs-api-key-clear"></button>
     </hbox>
-    <html:span class="ztr-hint" data-l10n-id="prefs-api-key-hint"></html:span>
     <html:span id="ztr-api-key-status" class="ztr-status" role="status" aria-live="polite"></html:span>
     <html:span id="ztr-api-key-warning" class="ztr-warning" role="status" hidden="hidden"></html:span>
     <html:span id="ztr-error-api-key" class="ztr-field-error" role="alert" hidden="hidden"></html:span>
@@ -112,27 +110,21 @@
     <label><html:h2 data-l10n-id="prefs-section-prompts"></html:h2></label>
 
     <html:div class="ztr-field">
-      <label control="prefs-word-prompt"><html:h3 data-l10n-id="prefs-word-prompt"></html:h3></label>
-      <html:textarea id="prefs-word-prompt" rows="8" spellcheck="false"></html:textarea>
+      <label control="prefs-dictionary-prompt"><html:h3 data-l10n-id="prefs-dictionary-prompt"></html:h3></label>
+      <html:textarea id="prefs-dictionary-prompt" rows="8" spellcheck="false"></html:textarea>
       <hbox class="ztr-button-row">
-        <button id="prefs-restore-default-word" data-l10n-id="prefs-restore-default"></button>
+        <button id="prefs-restore-default-dictionary" data-l10n-id="prefs-restore-default"></button>
       </hbox>
-      <html:span id="ztr-error-word-prompt" class="ztr-field-error" role="alert" hidden="hidden"></html:span>
+      <html:span id="ztr-error-dictionary-prompt" class="ztr-field-error" role="alert" hidden="hidden"></html:span>
     </html:div>
 
     <html:div class="ztr-field">
-      <label control="prefs-sentence-prompt"><html:h3 data-l10n-id="prefs-sentence-prompt"></html:h3></label>
-      <html:textarea id="prefs-sentence-prompt" rows="8" spellcheck="false"></html:textarea>
+      <label control="prefs-plain-prompt"><html:h3 data-l10n-id="prefs-plain-prompt"></html:h3></label>
+      <html:textarea id="prefs-plain-prompt" rows="8" spellcheck="false"></html:textarea>
       <hbox class="ztr-button-row">
-        <button id="prefs-restore-default-sentence" data-l10n-id="prefs-restore-default"></button>
+        <button id="prefs-restore-default-plain" data-l10n-id="prefs-restore-default"></button>
       </hbox>
-      <html:span id="ztr-error-sentence-prompt" class="ztr-field-error" role="alert" hidden="hidden"></html:span>
-    </html:div>
-
-    <html:div class="ztr-field">
-      <label><html:h3 data-l10n-id="prefs-response-schema"></html:h3></label>
-      <html:pre id="prefs-response-schema" class="ztr-readonly" aria-readonly="true"></html:pre>
-      <html:p class="ztr-hint" data-l10n-id="prefs-response-schema-hint"></html:p>
+      <html:span id="ztr-error-plain-prompt" class="ztr-field-error" role="alert" hidden="hidden"></html:span>
     </html:div>
 
     <html:span id="ztr-prompts-save-status" class="ztr-status" role="status"
@@ -179,10 +171,9 @@
 
     <html:p><html:strong data-l10n-id="prefs-privacy"></html:strong></html:p>
     <html:p data-l10n-id="about-privacy-text"></html:p>
-    <html:p data-l10n-id="about-ai-data-text"></html:p>
-    <html:p data-l10n-id="about-no-telemetry"></html:p>
 
     <html:p class="ztr-attribution">
+      <html:img class="ztr-mw-logo" src="mw-logo.png" alt=""/>
       <html:a id="ztr-mw-attribution-link" class="ztr-link"
               href="https://www.learnersdictionary.com/"
               data-l10n-id="card-attribution"

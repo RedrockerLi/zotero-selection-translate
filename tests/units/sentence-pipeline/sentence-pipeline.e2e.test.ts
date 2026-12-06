@@ -42,8 +42,9 @@ describe('sentence pipeline end to end', () => {
       { type: 'sentence-complete', text: '结果表明存在强相关性。' },
     ])
     expect(prompt.sentenceCalls).toEqual([{
-      template: input.settings.sentencePrompt,
-      text,
+      template: input.settings.plainPrompt,
+      selection: text,
+      context: '',
       targetLanguage: 'zh-Hans',
     }])
     expect(ai.calls).toHaveLength(1)

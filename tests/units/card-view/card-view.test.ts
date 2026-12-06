@@ -113,7 +113,6 @@ describe('mount / root contract', () => {
       'meaning',
       'definition',
       'note',
-      'attribution',
       'translation',
       'status',
       'error',
@@ -129,7 +128,7 @@ describe('mount / root contract', () => {
     expect(role(h.card, 'ipa').textContent).toBe('/wɛnt/')
     expect(role(h.card, 'meaning').textContent).toBe('去')
     expect(role(h.card, 'definition').textContent).toBe('past of go')
-    expect(role(h.card, 'attribution').textContent).toBe('card-attribution')
+    expect(roles(h.card, 'attribution')).toEqual([])
   })
 
   it('句子与单词的标题都使用固定本地化文案作为 aria-label', () => {
@@ -196,7 +195,7 @@ describe('word card states', () => {
     expect(isVisible(h.card.getElement().querySelector('.zt-card-skeleton') as HTMLElement)).toBe(true)
     expect(role(h.card, 'definition').textContent).toBe('past of go')
     expect(attributes(h.card, 'status')).toEqual(['card-status-translating'])
-    expect(isVisible(role(h.card, 'attribution'))).toBe(true)
+    expect(roles(h.card, 'attribution')).toEqual([])
 
     action(h.card, 'pronounce').click()
     expect(h.callbacks.onPronounce).toHaveBeenCalledTimes(1)
@@ -224,7 +223,7 @@ describe('word card states', () => {
     expect(roles(h.card, 'status')).toHaveLength(0)
     expect(isVisible(action(h.card, 'retry'))).toBe(false)
     expect(isVisible(action(h.card, 'open-settings'))).toBe(false)
-    expect(isVisible(role(h.card, 'attribution'))).toBe(true)
+    expect(roles(h.card, 'attribution')).toEqual([])
   })
 
   it('word-ai-error 保留词典字段并显示错误与重试', () => {
@@ -246,7 +245,7 @@ describe('word card states', () => {
     expect(role(h.card, 'error').textContent).toBe('error-ai-auth')
     expect(isVisible(action(h.card, 'retry'))).toBe(true)
     expect(isVisible(action(h.card, 'open-settings'))).toBe(false)
-    expect(isVisible(role(h.card, 'attribution'))).toBe(true)
+    expect(roles(h.card, 'attribution')).toEqual([])
 
     action(h.card, 'retry').click()
     expect(h.callbacks.onRetry).toHaveBeenCalledTimes(1)
@@ -267,7 +266,7 @@ describe('word card states', () => {
 
     expect(isVisible(role(h.card, 'ipa'))).toBe(false)
     expect(isVisible(action(h.card, 'pronounce'))).toBe(false)
-    expect(isVisible(role(h.card, 'attribution'))).toBe(false)
+    expect(roles(h.card, 'attribution')).toEqual([])
     expect(role(h.card, 'meaning').textContent).toBe('去')
     expect(role(h.card, 'note').textContent).toBe('note-dictionary-no-key')
     expect(role(h.card, 'note').getAttribute('data-tone')).toBe('warning')
@@ -293,7 +292,7 @@ describe('word card states', () => {
     expect(isVisible(action(h.card, 'pronounce'))).toBe(false)
     expect(isVisible(role(h.card, 'meaning'))).toBe(false)
     expect(isVisible(role(h.card, 'definition'))).toBe(false)
-    expect(isVisible(role(h.card, 'attribution'))).toBe(false)
+    expect(roles(h.card, 'attribution')).toEqual([])
     expect(isVisible(action(h.card, 'retry'))).toBe(false)
 
     const statusText = attributes(h.card, 'status')
@@ -504,7 +503,7 @@ describe('sentence card states', () => {
     expect(isVisible(action(h.card, 'pronounce'))).toBe(false)
     expect(isVisible(role(h.card, 'meaning'))).toBe(false)
     expect(isVisible(role(h.card, 'definition'))).toBe(false)
-    expect(isVisible(role(h.card, 'attribution'))).toBe(false)
+    expect(roles(h.card, 'attribution')).toEqual([])
   })
 })
 

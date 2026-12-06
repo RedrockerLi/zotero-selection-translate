@@ -26,8 +26,8 @@ import { FakePrefs } from '../../helpers/fake-prefs'
 export const SETTINGS_SNAPSHOT: SettingsSnapshot = {
   targetLanguage: 'zh-Hans',
   ai: { protocol: 'openai-chat', baseUrl: '', model: '' },
-  wordPrompt: 'word {{word}}',
-  sentencePrompt: 'sentence {{text}}',
+  dictionaryPrompt: 'word {{word}}',
+  plainPrompt: 'sentence {{text}}',
   version: 0,
 }
 
@@ -66,10 +66,10 @@ export function createFakeSettings(order: string[] = []): SettingsService {
     snapshot: vi.fn(() => ({ ...SETTINGS_SNAPSHOT, ai: { ...SETTINGS_SNAPSHOT.ai } })),
     saveTargetLanguage: vi.fn(okResult),
     saveAiConnection: vi.fn(okResult),
-    saveWordPrompt: vi.fn(okResult),
-    saveSentencePrompt: vi.fn(okResult),
-    resetWordPrompt: vi.fn(),
-    resetSentencePrompt: vi.fn(),
+    saveDictionaryPrompt: vi.fn(okResult),
+    savePlainPrompt: vi.fn(okResult),
+    resetDictionaryPrompt: vi.fn(),
+    resetPlainPrompt: vi.fn(),
     subscribe: vi.fn(() => () => {}),
     dispose: vi.fn(() => {
       order.push('settings.dispose')

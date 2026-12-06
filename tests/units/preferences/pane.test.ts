@@ -1,8 +1,8 @@
 import { JSDOM } from 'jsdom'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
-  DEFAULT_SENTENCE_PROMPT,
-  DEFAULT_WORD_PROMPT,
+  DEFAULT_PLAIN_PROMPT,
+  DEFAULT_DICTIONARY_PROMPT,
 } from '../../../src/foundation/defaults'
 import type { TestConnectionResult } from '../../../src/foundation/interfaces'
 import { initPreferencesPane } from '../../../src/units/preferences/preferences'
@@ -64,8 +64,8 @@ describe('preferences pane initialization', () => {
         baseUrl: 'https://custom.example/v1',
         model: 'custom-model',
       },
-      wordPrompt: 'W {{word}} {{sentence}} {{dictionary}} {{target_language}}',
-      sentencePrompt: 'S {{text}} {{target_language}}',
+      dictionaryPrompt: 'W {{word}} {{sentence}} {{dictionary}} {{target_language}}',
+      plainPrompt: 'S {{selection}} {{context}} {{target_language}}',
       version: 7,
     })
     const pane = await open({ api: createFakeApi({ snapshot }) })
@@ -77,11 +77,11 @@ describe('preferences pane initialization', () => {
     expect((byId<HTMLInputElement>(document, 'prefs-model')).value).toBe('custom-model')
     expect(selectValue(byId(document, 'prefs-protocol'))).toBe('gemini')
     expect(selectValue(byId(document, 'prefs-target-language'))).toBe('ja')
-    expect((byId<HTMLTextAreaElement>(document, 'prefs-word-prompt')).value).toBe(
-      snapshot.wordPrompt,
+    expect((byId<HTMLTextAreaElement>(document, 'prefs-dictionary-prompt')).value).toBe(
+      snapshot.dictionaryPrompt,
     )
-    expect((byId<HTMLTextAreaElement>(document, 'prefs-sentence-prompt')).value).toBe(
-      snapshot.sentencePrompt,
+    expect((byId<HTMLTextAreaElement>(document, 'prefs-plain-prompt')).value).toBe(
+      snapshot.plainPrompt,
     )
 
     expect(textOf(document, 'ztr-about-version')).toBe('9.9.9')
@@ -89,16 +89,7 @@ describe('preferences pane initialization', () => {
     expect(textOf(document, 'prefs-cache-lookups')).toContain('0')
     expect(textOf(document, 'prefs-cache-audio')).toContain('0')
 
-    const schema = textOf(document, 'prefs-response-schema')
-    for (const field of [
-      'lemma',
-      'context_sense_id',
-      'part_of_speech',
-      'meaning_in_context',
-      'english_definition',
-    ]) {
-      expect(schema).toContain(field)
-    }
+    expect(document.getElementById('prefs-response-schema')).toBeNull()
 
     expect(l10nElement(document, 'prefs-section-ai')?.textContent).toBe('AI 服务')
     expect(l10nElement(document, 'prefs-section-language')?.textContent).toBe('翻译语言')
@@ -315,78 +306,78 @@ describe('prompt editing', () => {
   it('saves a valid prompt and restores the built-in default', async () => {
     const pane = await open()
     const { document, window, api } = pane
-    const word = byId<HTMLTextAreaElement>(document, 'prefs-word-prompt')
+    const word = byId<HTMLTextAreaElement>(document, 'prefs-dictionary-prompt')
     const custom = 'Explain {{word}} in {{sentence}} with {{dictionary}} in {{target_language}}'
     word.value = custom
     fireChange(window, word)
 
-    expect(api.calls.saveWordPrompt).toEqual([custom])
+    expect(api.calls.saveDictionaryPrompt).toEqual([custom])
     expect(textOf(document, 'ztr-prompts-save-status')).toBe('已保存')
 
-    click(window, byId(document, 'prefs-restore-default-word'))
-    expect(api.calls.resetWordPrompt).toBe(1)
-    expect(word.value).toBe(DEFAULT_WORD_PROMPT)
+    click(window, byId(document, 'prefs-restore-default-dictionary'))
+    expect(api.calls.resetDictionaryPrompt).toBe(1)
+    expect(word.value).toBe(DEFAULT_DICTIONARY_PROMPT)
     expect(textOf(document, 'ztr-prompts-save-status')).toBe('已保存')
   })
 
   it('rejects missing, unknown, unbalanced, and oversized prompts', async () => {
     const pane = await open()
     const { document, window, api } = pane
-    const word = byId<HTMLTextAreaElement>(document, 'prefs-word-prompt')
+    const word = byId<HTMLTextAreaElement>(document, 'prefs-dictionary-prompt')
 
     word.value = 'Only {{word}} in {{sentence}} for {{target_language}}'
     fireChange(window, word)
-    expect(api.calls.saveWordPrompt).toHaveLength(0)
-    expect(textOf(document, 'ztr-error-word-prompt')).toContain('dictionary')
+    expect(api.calls.saveDictionaryPrompt).toHaveLength(0)
+    expect(textOf(document, 'ztr-error-dictionary-prompt')).toContain('dictionary')
 
     word.value = 'A {{word}} {{sentence}} {{dictionary}} {{target_language}} {{unknown}}'
     fireChange(window, word)
-    expect(api.calls.saveWordPrompt).toHaveLength(0)
-    expect(textOf(document, 'ztr-error-word-prompt')).toContain('unknown')
+    expect(api.calls.saveDictionaryPrompt).toHaveLength(0)
+    expect(textOf(document, 'ztr-error-dictionary-prompt')).toContain('unknown')
 
     word.value = 'Broken {{word} {{sentence}} {{dictionary}} {{target_language}}'
     fireChange(window, word)
-    expect(api.calls.saveWordPrompt).toHaveLength(0)
-    expect(textOf(document, 'ztr-error-word-prompt')).toContain('花括号')
+    expect(api.calls.saveDictionaryPrompt).toHaveLength(0)
+    expect(textOf(document, 'ztr-error-dictionary-prompt')).toContain('花括号')
 
     word.value = `${'x'.repeat(33 * 1024)} {{word}} {{sentence}} {{dictionary}} {{target_language}}`
     fireChange(window, word)
-    expect(api.calls.saveWordPrompt).toHaveLength(0)
-    expect(textOf(document, 'ztr-error-word-prompt')).toContain('32 KiB')
+    expect(api.calls.saveDictionaryPrompt).toHaveLength(0)
+    expect(textOf(document, 'ztr-error-dictionary-prompt')).toContain('32 KiB')
   })
 
   it('renders service-side prompt errors that use the singular variable param', async () => {
     const api = createFakeApi()
-    api.setSaveWordPromptErrors([{
-      field: 'wordPrompt',
+    api.setSaveDictionaryPromptErrors([{
+      field: 'dictionaryPrompt',
       code: 'missing-variable',
       messageKey: 'prefs-error-prompt-missing-variable',
       params: { variable: 'dictionary' },
     }])
     const pane = await open({ api })
-    const word = byId<HTMLTextAreaElement>(pane.document, 'prefs-word-prompt')
+    const word = byId<HTMLTextAreaElement>(pane.document, 'prefs-dictionary-prompt')
     word.value = 'Valid {{word}} {{sentence}} {{dictionary}} {{target_language}}'
     fireChange(pane.window, word)
 
-    expect(api.calls.saveWordPrompt).toHaveLength(1)
-    expect(textOf(pane.document, 'ztr-error-word-prompt')).toContain('dictionary')
+    expect(api.calls.saveDictionaryPrompt).toHaveLength(1)
+    expect(textOf(pane.document, 'ztr-error-dictionary-prompt')).toContain('dictionary')
     expect(textOf(pane.document, 'ztr-prompts-save-status')).toBe('保存失败，请重试')
   })
 
-  it('saves the sentence prompt only when its variables are complete', async () => {
+  it('saves the plain prompt only when its variables are complete', async () => {
     const pane = await open()
     const { document, window, api } = pane
-    const sentence = byId<HTMLTextAreaElement>(document, 'prefs-sentence-prompt')
+    const plain = byId<HTMLTextAreaElement>(document, 'prefs-plain-prompt')
 
-    sentence.value = 'Translate {{text}}'
-    fireChange(window, sentence)
-    expect(api.calls.saveSentencePrompt).toHaveLength(0)
-    expect(textOf(document, 'ztr-error-sentence-prompt')).toContain('target_language')
+    plain.value = 'Translate {{selection}}'
+    fireChange(window, plain)
+    expect(api.calls.savePlainPrompt).toHaveLength(0)
+    expect(textOf(document, 'ztr-error-plain-prompt')).toContain('target_language')
 
-    sentence.value = 'Translate {{text}} into {{target_language}}'
-    fireChange(window, sentence)
-    expect(api.calls.saveSentencePrompt).toEqual([
-      'Translate {{text}} into {{target_language}}',
+    plain.value = 'Translate {{selection}} with {{context}} into {{target_language}}'
+    fireChange(window, plain)
+    expect(api.calls.savePlainPrompt).toEqual([
+      'Translate {{selection}} with {{context}} into {{target_language}}',
     ])
     expect(textOf(document, 'ztr-prompts-save-status')).toBe('已保存')
   })
@@ -523,10 +514,10 @@ describe('test connection', () => {
     ;(byId<HTMLInputElement>(document, 'prefs-model')).value = 'unsaved-model'
     setSelect(byId(document, 'prefs-protocol'), 'anthropic-messages')
     setSelect(byId(document, 'prefs-target-language'), 'ja')
-    ;(byId<HTMLTextAreaElement>(document, 'prefs-word-prompt')).value =
+    ;(byId<HTMLTextAreaElement>(document, 'prefs-dictionary-prompt')).value =
       'CURRENT WORD {{word}} {{sentence}} {{dictionary}} {{target_language}}'
-    ;(byId<HTMLTextAreaElement>(document, 'prefs-sentence-prompt')).value =
-      'CURRENT SENTENCE {{text}} {{target_language}}'
+    ;(byId<HTMLTextAreaElement>(document, 'prefs-plain-prompt')).value =
+      'CURRENT TEXT {{selection}} {{context}} {{target_language}}'
     ;(byId<HTMLInputElement>(document, 'prefs-api-key')).value = 'sk-unsaved-9999'
 
     click(window, byId(document, 'prefs-test-connection'))
@@ -540,18 +531,18 @@ describe('test connection', () => {
       model: 'unsaved-model',
     })
     expect(input.settings.targetLanguage).toBe('ja')
-    expect(input.settings.wordPrompt).toBe(
+    expect(input.settings.dictionaryPrompt).toBe(
       'CURRENT WORD {{word}} {{sentence}} {{dictionary}} {{target_language}}',
     )
-    expect(input.settings.sentencePrompt).toBe(
-      'CURRENT SENTENCE {{text}} {{target_language}}',
+    expect(input.settings.plainPrompt).toBe(
+      'CURRENT TEXT {{selection}} {{context}} {{target_language}}',
     )
     expect(input.apiKey).toBe('sk-unsaved-9999')
 
     expect(textOf(document, 'ztr-test-status')).toContain('42')
     expect(api.calls.saveAiConnection).toHaveLength(0)
-    expect(api.calls.saveWordPrompt).toHaveLength(0)
-    expect(api.calls.saveSentencePrompt).toHaveLength(0)
+    expect(api.calls.saveDictionaryPrompt).toHaveLength(0)
+    expect(api.calls.savePlainPrompt).toHaveLength(0)
     expect(api.calls.saveTargetLanguage).toHaveLength(0)
     expect(api.calls.credentialSet).toHaveLength(0)
     expect((byId<HTMLInputElement>(document, 'prefs-api-key')).value).toBe(
@@ -601,7 +592,7 @@ describe('test connection', () => {
       '连接失败：请完整填写协议、Base URL、模型和 API Key',
     )
     expect(api.calls.saveAiConnection).toHaveLength(0)
-    expect(api.calls.saveSentencePrompt).toHaveLength(0)
+    expect(api.calls.savePlainPrompt).toHaveLength(0)
   })
 
   it('does not call the API when the current form is invalid', async () => {
@@ -706,20 +697,21 @@ describe('cache statistics and clearing', () => {
 })
 
 describe('about, privacy, attribution, and link safety', () => {
-  it('renders version, license, privacy, data scope, and MW attribution', async () => {
+  it('renders version, license, privacy, and MW attribution', async () => {
     const pane = await open()
     const { document } = pane
     const text = document.documentElement.textContent ?? ''
 
     expect(textOf(document, 'ztr-about-version')).toBe('9.9.9')
     expect(text).toContain('MIT')
-    expect(text).toContain('Merriam-Webster Learner\'s Dictionary')
+    expect(text).toContain("Merriam-Webster's Learner's Dictionary with Audio")
     expect(text).toContain('非商业')
-    expect(text).toContain('不发送文献元数据')
-    expect(text).toContain('无遥测')
+    expect(text).toContain('不收集遥测')
+    expect(text).toContain('选中文本会发送给你配置的 AI 服务')
 
     const attribution = byId(document, 'ztr-mw-attribution-link')
     expect(attribution.getAttribute('href')).toBe('https://www.learnersdictionary.com/')
+    expect(document.querySelector('img.ztr-mw-logo')?.getAttribute('src')).toBe('mw-logo.png')
     const getKey = byId(document, 'prefs-mw-get-key')
     expect(getKey.getAttribute('href')).toBe('https://dictionaryapi.com/')
   })

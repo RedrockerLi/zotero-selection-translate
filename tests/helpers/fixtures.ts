@@ -1,4 +1,4 @@
-import type { WordAiPayload } from '../../src/foundation/types'
+import type { DictionaryAiPayload } from '../../src/foundation/types'
 
 export function mwEntry(
   id: string,
@@ -88,18 +88,16 @@ export const mwBetterResponse = [
 
 export const mwSuggestions = ['goo', 'go']
 
-export function wordPayload(overrides: Partial<WordAiPayload> = {}): WordAiPayload {
+export function wordPayload(overrides: Partial<DictionaryAiPayload> = {}): DictionaryAiPayload {
   return {
     lemma: 'go',
     context_sense_id: 'go:1#0',
-    part_of_speech: 'verb',
     meaning_in_context: '去；前往',
-    english_definition: 'to move or travel to a place',
     ...overrides,
   }
 }
 
-export function chatEnvelope(payload: WordAiPayload | string, finishReason = 'stop'): unknown {
+export function chatEnvelope(payload: DictionaryAiPayload | string, finishReason = 'stop'): unknown {
   return {
     choices: [
       {
@@ -113,7 +111,7 @@ export function chatEnvelope(payload: WordAiPayload | string, finishReason = 'st
   }
 }
 
-export function responsesEnvelope(payload: WordAiPayload | string): unknown {
+export function responsesEnvelope(payload: DictionaryAiPayload | string): unknown {
   return {
     status: 'completed',
     output: [
@@ -132,7 +130,7 @@ export function responsesEnvelope(payload: WordAiPayload | string): unknown {
   }
 }
 
-export function anthropicEnvelope(payload: WordAiPayload | string): unknown {
+export function anthropicEnvelope(payload: DictionaryAiPayload | string): unknown {
   return {
     type: 'message',
     role: 'assistant',
@@ -146,7 +144,7 @@ export function anthropicEnvelope(payload: WordAiPayload | string): unknown {
   }
 }
 
-export function geminiEnvelope(payload: WordAiPayload | string): unknown {
+export function geminiEnvelope(payload: DictionaryAiPayload | string): unknown {
   return {
     candidates: [
       {

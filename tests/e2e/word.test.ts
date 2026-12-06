@@ -40,10 +40,8 @@ describe('word translation end to end', () => {
     http.route(/ai\.example\.test/, {
       body: JSON.stringify(chatEnvelope(wordPayload({
         lemma: 'go',
-        part_of_speech: 'verb',
         context_sense_id: 'go:1#1',
         meaning_in_context: '去',
-        english_definition: 'to move or travel to a place',
       }))),
     })
 
@@ -84,9 +82,63 @@ describe('word translation end to end', () => {
       expect(action(scenario.doc, 'pronounce')).toBeTruthy()
       expect(role(scenario.doc, 'meaning')?.textContent).toContain('去')
       expect(role(scenario.doc, 'definition')?.textContent).toContain('to leave a place')
-      expect(role(scenario.doc, 'attribution')?.textContent).toContain('Merriam-Webster')
+      expect(role(scenario.doc, 'attribution')).toBeNull()
       expect(http.count(/dictionaryapi\.com/)).toBe(1)
       expect(http.count(/ai\.example\.test/)).toBe(1)
+    }
+    finally {
+      await host.shutdown()
+      await host.host.closeDatabases()
+    }
+  })
+
+  it('shows only the AI meaning when the dictionary sense does not match', async () => {
+    const http = new FakeHttp()
+    http.route(/dictionaryapi\.com/, { body: JSON.stringify(mwWentResponse) })
+    http.route(/ai\.example\.test/, {
+      body: JSON.stringify(chatEnvelope(wordPayload({
+        lemma: 'go',
+        context_sense_id: 'not-a-real-sense',
+        meaning_in_context: '去',
+      }))),
+    })
+
+    const host = await createPluginHost({
+      distDir: DIST,
+      dataDir,
+      http,
+      prefs: {
+        ...pref('protocol', 'openai-chat'),
+        ...pref('baseUrl', BASE_URL),
+        ...pref('model', 'test-model'),
+        ...pref('targetLanguage', 'zh-Hans'),
+      },
+    })
+    try {
+      await host.start()
+      const api = (host.host.Zotero as Record<string, unknown>)
+        .ZoteroSelectionTranslate as { credentials: CredentialsService }
+      await api.credentials.set('ai', 'ai-key')
+      await api.credentials.set('mw', 'mw-key')
+
+      const scenario = createReaderScenario({
+        text: 'The team went home after the match.',
+        selection: 'went',
+      })
+      dispatchPopup(host, scenario, { text: 'went' })
+      click(scenario.button)
+
+      await vi.waitFor(() => {
+        expect(card(scenario.doc)?.getAttribute('data-ztr-phase')).toBe('word-complete')
+      }, { timeout: 5000 })
+
+      expect(role(scenario.doc, 'title')?.textContent).toBe('went')
+      expect(role(scenario.doc, 'meaning')?.textContent).toBe('去')
+      expect(role(scenario.doc, 'pos')?.textContent).toBe('')
+      expect(role(scenario.doc, 'ipa')?.textContent).toBe('')
+      expect(role(scenario.doc, 'definition')?.textContent).toBe('')
+      expect(role(scenario.doc, 'attribution')).toBeNull()
+      expect(action(scenario.doc, 'pronounce')?.hidden).toBe(true)
     }
     finally {
       await host.shutdown()

@@ -6,9 +6,8 @@ import {
   PROTOCOL_LABEL_KEYS,
 } from '../../foundation/constants'
 import {
-  DEFAULT_SENTENCE_PROMPT,
-  DEFAULT_WORD_PROMPT,
-  RESPONSE_FIELDS,
+  DEFAULT_DICTIONARY_PROMPT,
+  DEFAULT_PLAIN_PROMPT,
   defaultPrompts,
 } from '../../foundation/defaults'
 import type {
@@ -94,8 +93,8 @@ const FIELD_ERROR_IDS: Record<string, string> = {
   [PREFS_FIELD.protocol]: 'ztr-error-protocol',
   [PREFS_FIELD.baseUrl]: 'ztr-error-base-url',
   [PREFS_FIELD.model]: 'ztr-error-model',
-  [PREFS_FIELD.wordPrompt]: 'ztr-error-word-prompt',
-  [PREFS_FIELD.sentencePrompt]: 'ztr-error-sentence-prompt',
+  [PREFS_FIELD.dictionaryPrompt]: 'ztr-error-dictionary-prompt',
+  [PREFS_FIELD.plainPrompt]: 'ztr-error-plain-prompt',
   [PREFS_FIELD.apiKey]: 'ztr-error-api-key',
   [PREFS_FIELD.mwKey]: 'ztr-error-mw-key',
 }
@@ -440,8 +439,8 @@ function defaultSnapshot(): SettingsSnapshot {
       baseUrl: '',
       model: '',
     },
-    wordPrompt: DEFAULT_WORD_PROMPT,
-    sentencePrompt: DEFAULT_SENTENCE_PROMPT,
+    dictionaryPrompt: DEFAULT_DICTIONARY_PROMPT,
+    plainPrompt: DEFAULT_PLAIN_PROMPT,
     version: 0,
   }
 }
@@ -577,8 +576,8 @@ function createController(
   const apiKeyInput = byId<HTMLInputElement>(doc, 'prefs-api-key')
   const mwKeyInput = byId<HTMLInputElement>(doc, 'prefs-mw-key')
   const targetSelect = byId(doc, 'prefs-target-language')
-  const wordPromptInput = byId<HTMLTextAreaElement>(doc, 'prefs-word-prompt')
-  const sentencePromptInput = byId<HTMLTextAreaElement>(doc, 'prefs-sentence-prompt')
+  const dictionaryPromptInput = byId<HTMLTextAreaElement>(doc, 'prefs-dictionary-prompt')
+  const plainPromptInput = byId<HTMLTextAreaElement>(doc, 'prefs-plain-prompt')
 
   const paneError = byId<HTMLElement>(doc, 'ztr-prefs-error')
   const baseUrlWarning = byId<HTMLElement>(doc, 'ztr-base-url-warning')
@@ -593,7 +592,6 @@ function createController(
   const mwKeyStatus = byId<HTMLElement>(doc, 'ztr-mw-key-status')
   const mwKeyWarning = byId<HTMLElement>(doc, 'ztr-mw-key-warning')
 
-  const responseSchema = byId<HTMLElement>(doc, 'prefs-response-schema')
   const aboutVersion = byId<HTMLElement>(doc, 'ztr-about-version')
 
   const cacheLookups = byId<HTMLElement>(doc, 'prefs-cache-lookups')
@@ -605,8 +603,8 @@ function createController(
   const testButton = byId(doc, 'prefs-test-connection')
   const testStatus = byId<HTMLElement>(doc, 'ztr-test-status')
 
-  const wordPromptRestore = byId(doc, 'prefs-restore-default-word')
-  const sentencePromptRestore = byId(doc, 'prefs-restore-default-sentence')
+  const dictionaryPromptRestore = byId(doc, 'prefs-restore-default-dictionary')
+  const plainPromptRestore = byId(doc, 'prefs-restore-default-plain')
 
   const showPaneError = (text: string): void => {
     if (!paneError) return
@@ -667,17 +665,17 @@ function createController(
     )
     writeValue(
       doc,
-      'prefs-word-prompt',
-      typeof snapshot.wordPrompt === 'string' && snapshot.wordPrompt.trim() !== ''
-        ? snapshot.wordPrompt
-        : DEFAULT_WORD_PROMPT,
+      'prefs-dictionary-prompt',
+      typeof snapshot.dictionaryPrompt === 'string' && snapshot.dictionaryPrompt.trim() !== ''
+        ? snapshot.dictionaryPrompt
+        : DEFAULT_DICTIONARY_PROMPT,
     )
     writeValue(
       doc,
-      'prefs-sentence-prompt',
-      typeof snapshot.sentencePrompt === 'string' && snapshot.sentencePrompt.trim() !== ''
-        ? snapshot.sentencePrompt
-        : DEFAULT_SENTENCE_PROMPT,
+      'prefs-plain-prompt',
+      typeof snapshot.plainPrompt === 'string' && snapshot.plainPrompt.trim() !== ''
+        ? snapshot.plainPrompt
+        : DEFAULT_PLAIN_PROMPT,
     )
     initialSnapshot = snapshot
   }
@@ -700,12 +698,6 @@ function createController(
       }
     }
     setVisible(baseUrlWarning, insecure)
-  }
-
-  const renderResponseSchema = (): void => {
-    const shape: Record<string, string> = {}
-    for (const field of RESPONSE_FIELDS) shape[field] = ''
-    setText(responseSchema, JSON.stringify(shape, null, 2))
   }
 
   const saveAiConnection = (): void => {
@@ -767,8 +759,8 @@ function createController(
   }
 
   const savePrompt = (kind: PromptKind): void => {
-    const field = kind === 'word' ? PREFS_FIELD.wordPrompt : PREFS_FIELD.sentencePrompt
-    const id = kind === 'word' ? 'prefs-word-prompt' : 'prefs-sentence-prompt'
+    const field = kind === 'dictionary' ? PREFS_FIELD.dictionaryPrompt : PREFS_FIELD.plainPrompt
+    const id = kind === 'dictionary' ? 'prefs-dictionary-prompt' : 'prefs-plain-prompt'
     clearFieldErrors([field])
     setStatus(promptSaveStatus, '')
     const value = readValue(doc, id)
@@ -780,9 +772,9 @@ function createController(
 
     let result: ValidationResult<void>
     try {
-      result = kind === 'word'
-        ? api.settings.saveWordPrompt(value)
-        : api.settings.saveSentencePrompt(value)
+      result = kind === 'dictionary'
+        ? api.settings.saveDictionaryPrompt(value)
+        : api.settings.savePlainPrompt(value)
     }
     catch {
       setStatus(promptSaveStatus, translate(api, 'prefs-error-save-failed'), 'error')
@@ -798,18 +790,18 @@ function createController(
   }
 
   const restorePrompt = (kind: PromptKind): void => {
-    const field = kind === 'word' ? PREFS_FIELD.wordPrompt : PREFS_FIELD.sentencePrompt
+    const field = kind === 'dictionary' ? PREFS_FIELD.dictionaryPrompt : PREFS_FIELD.plainPrompt
     try {
-      if (kind === 'word') api.settings.resetWordPrompt()
-      else api.settings.resetSentencePrompt()
+      if (kind === 'dictionary') api.settings.resetDictionaryPrompt()
+      else api.settings.resetPlainPrompt()
     }
     catch {
       setStatus(promptSaveStatus, translate(api, 'prefs-error-save-failed'), 'error')
       return
     }
     const defaults = defaultPrompts()
-    const value = kind === 'word' ? defaults.word : defaults.sentence
-    writeValue(doc, kind === 'word' ? 'prefs-word-prompt' : 'prefs-sentence-prompt', value)
+    const value = kind === 'dictionary' ? defaults.dictionary : defaults.plain
+    writeValue(doc, kind === 'dictionary' ? 'prefs-dictionary-prompt' : 'prefs-plain-prompt', value)
     clearFieldErrors([field])
     setStatus(promptSaveStatus, translate(api, 'prefs-saved'), 'success')
   }
@@ -1008,8 +1000,8 @@ function createController(
     return {
       targetLanguage: targetValidation.ok ? targetValidation.value : fallbackTarget,
       ai,
-      wordPrompt: readValue(doc, 'prefs-word-prompt'),
-      sentencePrompt: readValue(doc, 'prefs-sentence-prompt'),
+      dictionaryPrompt: readValue(doc, 'prefs-dictionary-prompt'),
+      plainPrompt: readValue(doc, 'prefs-plain-prompt'),
       version: initialSnapshot?.version ?? 0,
     }
   }
@@ -1111,7 +1103,6 @@ function createController(
   if (!snapshot) showPaneError(translate(api, 'error-unknown'))
   applySnapshot(snapshot ?? defaultSnapshot())
   applyOptionLabels(root, api)
-  renderResponseSchema()
   renderVersion()
   updateHttpWarning()
 
@@ -1125,12 +1116,12 @@ function createController(
   listenValue(targetSelect, saveTargetLanguage)
   listenValue(baseUrlInput, saveAiConnection)
   listenValue(modelInput, saveAiConnection)
-  listenValue(wordPromptInput, () => savePrompt('word'))
-  listenValue(sentencePromptInput, () => savePrompt('sentence'))
+  listenValue(dictionaryPromptInput, () => savePrompt('dictionary'))
+  listenValue(plainPromptInput, () => savePrompt('plain'))
 
   listen(baseUrlInput, 'input', updateHttpWarning)
-  listenButton(wordPromptRestore, () => restorePrompt('word'))
-  listenButton(sentencePromptRestore, () => restorePrompt('sentence'))
+  listenButton(dictionaryPromptRestore, () => restorePrompt('dictionary'))
+  listenButton(plainPromptRestore, () => restorePrompt('plain'))
 
   listenButton(byId(doc, 'prefs-api-key-save'), () => {
     void saveCredential(

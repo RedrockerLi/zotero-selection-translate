@@ -242,7 +242,8 @@ export function createCardStateReducer(): CardStateReducer {
           phase: dictionaryComplete(event.result.dictionaryStatus)
             ? 'word-complete'
             : 'word-dict-degraded',
-          notes: withNote(state.notes, event.result.dictionaryNote),
+          // 完成态只保留最终结果的注记；词典阶段的暂定注记可能已不适用。
+          notes: withNote([], event.result.dictionaryNote),
           statusKey: undefined,
           error: undefined,
           canRetry: false,

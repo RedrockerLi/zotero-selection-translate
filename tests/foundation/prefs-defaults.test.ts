@@ -2,8 +2,8 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
-  DEFAULT_SENTENCE_PROMPT,
-  DEFAULT_WORD_PROMPT,
+  DEFAULT_PLAIN_PROMPT,
+  DEFAULT_DICTIONARY_PROMPT,
 } from '../../src/foundation/defaults'
 import {
   DEFAULT_AI_PROTOCOL,
@@ -30,8 +30,8 @@ describe('prefs.js defaults', () => {
     expect(values[prefName(PREF_KEYS.protocol)]).toBe(DEFAULT_AI_PROTOCOL)
     expect(values[prefName(PREF_KEYS.baseUrl)]).toBe('')
     expect(values[prefName(PREF_KEYS.model)]).toBe('')
-    expect(values[prefName(PREF_KEYS.wordPrompt)]).toBe(DEFAULT_WORD_PROMPT)
-    expect(values[prefName(PREF_KEYS.sentencePrompt)]).toBe(DEFAULT_SENTENCE_PROMPT)
+    expect(values[prefName(PREF_KEYS.dictionaryPrompt)]).toBe(DEFAULT_DICTIONARY_PROMPT)
+    expect(values[prefName(PREF_KEYS.plainPrompt)]).toBe(DEFAULT_PLAIN_PROMPT)
   })
 
   it('never stores credentials in prefs', async () => {

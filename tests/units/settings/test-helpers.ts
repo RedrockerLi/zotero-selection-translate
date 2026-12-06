@@ -20,18 +20,18 @@ export function fieldError(
 export type PromptValidation = (template: string) => ValidationResult<void>
 
 export class FakePromptEngine
-  implements Pick<PromptEngine, 'validateWordPrompt' | 'validateSentencePrompt'> {
+  implements Pick<PromptEngine, 'validateDictionaryPrompt' | 'validatePlainPrompt'> {
   wordValidator: PromptValidation = okResult
   sentenceValidator: PromptValidation = okResult
   readonly wordCalls: string[] = []
   readonly sentenceCalls: string[] = []
 
-  validateWordPrompt(template: string): ValidationResult<void> {
+  validateDictionaryPrompt(template: string): ValidationResult<void> {
     this.wordCalls.push(template)
     return this.wordValidator(template)
   }
 
-  validateSentencePrompt(template: string): ValidationResult<void> {
+  validatePlainPrompt(template: string): ValidationResult<void> {
     this.sentenceCalls.push(template)
     return this.sentenceValidator(template)
   }

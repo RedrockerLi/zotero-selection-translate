@@ -19,6 +19,12 @@ import {
   pickEvent,
 } from './test-helpers'
 
+const availableReference = {
+  available: true,
+  word: 'went',
+  candidates: [],
+}
+
 describe('word pipeline', () => {
   it('short-circuits same-language selections without dictionary or AI', async () => {
     const harness = createHarness({ sameLanguage: true })
@@ -42,7 +48,7 @@ describe('word pipeline', () => {
     const assembled = makeWordResult()
     const harness = createHarness({
       dictionary: async () => dictionaryResult,
-      mw: { assemble: () => assembled },
+      mw: { reference: availableReference, assemble: () => assembled },
     })
 
     await harness.pipeline.run(
@@ -87,7 +93,7 @@ describe('word pipeline', () => {
     expect(harness.dictionary.calls[0]?.word).toBe('went')
     expect(harness.prompt.buildInputs).toEqual([
       {
-        template: defaultSettings.wordPrompt,
+        template: defaultSettings.dictionaryPrompt,
         word: 'went',
         sentence: 'We went home after the lecture.',
         dictionary: harness.mw.referenceCalls[0]?.reference,
@@ -353,7 +359,7 @@ describe('word pipeline', () => {
     const harness = createHarness({
       dictionary: async () => dictionaryResult,
       ai: async () => ({ text: JSON.stringify(payload), truncated: false }),
-      mw: { assemble: () => assembled },
+      mw: { reference: availableReference, assemble: () => assembled },
     })
 
     await harness.pipeline.run(
@@ -374,6 +380,7 @@ describe('word pipeline', () => {
     const harness = createHarness({
       dictionary: async () => dictionaryResult,
       ai: async () => ({ text: '```json\n{"lemma":"go"}\n```', truncated: false }),
+      mw: { reference: availableReference },
     })
 
     await harness.pipeline.run(
@@ -396,7 +403,7 @@ describe('word pipeline', () => {
     expect(harness.events.some(event => event.type === 'word-complete')).toBe(false)
   })
 
-  it('uses dictionary+ai scope for invalid AI JSON after a retryable dictionary failure', async () => {
+  it('uses dictionary+ai scope for an empty plain response after a retryable dictionary failure', async () => {
     const networkFailure: DictionaryResult = {
       status: 'network',
       available: false,
@@ -407,7 +414,7 @@ describe('word pipeline', () => {
     }
     const harness = createHarness({
       dictionary: async () => networkFailure,
-      ai: async () => ({ text: 'not json at all', truncated: false }),
+      ai: async () => ({ text: '   ', truncated: false }),
     })
 
     await harness.pipeline.run(
@@ -461,6 +468,7 @@ describe('word pipeline', () => {
           throw new Error('parser exploded')
         },
       },
+      mw: { reference: availableReference },
     })
 
     await harness.pipeline.run(
@@ -506,7 +514,7 @@ describe('word pipeline', () => {
     })
     expect(harness.dictionary.calls[0]?.word).toBe('Went')
     expect(harness.prompt.buildInputs[0]).toEqual({
-      template: defaultSettings.wordPrompt,
+      template: defaultSettings.dictionaryPrompt,
       word: 'Went',
       sentence: 'We went home.',
       dictionary: reference,

@@ -5,8 +5,8 @@ import {
   PREF_KEYS,
 } from '../../../src/foundation/constants'
 import {
-  DEFAULT_SENTENCE_PROMPT,
-  DEFAULT_WORD_PROMPT,
+  DEFAULT_PLAIN_PROMPT,
+  DEFAULT_DICTIONARY_PROMPT,
 } from '../../../src/foundation/defaults'
 import { createSettingsService } from '../../../src/units/settings'
 import { FakePrefs } from '../../helpers/fake-prefs'
@@ -27,12 +27,12 @@ describe('settings service flow', () => {
     engine.wordValidator = createVariableValidator({
       required: ['word', 'sentence', 'dictionary', 'target_language'],
       allowed: ['word', 'sentence', 'dictionary', 'target_language'],
-      field: 'wordPrompt',
+      field: 'dictionaryPrompt',
     })
     engine.sentenceValidator = createVariableValidator({
       required: ['text', 'target_language'],
       allowed: ['text', 'target_language'],
-      field: 'sentencePrompt',
+      field: 'plainPrompt',
     })
     const logger = new RecordingLogger()
     const service = createSettingsService({ prefs, promptEngine: engine, logger })
@@ -48,8 +48,8 @@ describe('settings service flow', () => {
     expect(service.snapshot()).toMatchObject({
       targetLanguage: DEFAULT_TARGET_LANGUAGE,
       ai: { protocol: DEFAULT_AI_PROTOCOL, baseUrl: '', model: '' },
-      wordPrompt: DEFAULT_WORD_PROMPT,
-      sentencePrompt: DEFAULT_SENTENCE_PROMPT,
+      dictionaryPrompt: DEFAULT_DICTIONARY_PROMPT,
+      plainPrompt: DEFAULT_PLAIN_PROMPT,
       version: 0,
     })
 
@@ -100,30 +100,30 @@ describe('settings service flow', () => {
     ]
     for (const prompt of invalidPrompts) {
       before = prefs.snapshot()
-      expect(service.saveWordPrompt(prompt).ok).toBe(false)
+      expect(service.saveDictionaryPrompt(prompt).ok).toBe(false)
       expect(prefs.snapshot()).toEqual(before)
-      expect(service.snapshot().wordPrompt).toBe(DEFAULT_WORD_PROMPT)
+      expect(service.snapshot().dictionaryPrompt).toBe(DEFAULT_DICTIONARY_PROMPT)
     }
 
     // 合法：自定义单词 prompt。
     const customWordPrompt = `Custom {{word}} / {{sentence}} / {{dictionary}} / {{target_language}}`
-    expect(service.saveWordPrompt(customWordPrompt).ok).toBe(true)
-    expect(prefs.get(PREF_KEYS.wordPrompt)).toBe(customWordPrompt)
-    expect(service.snapshot().wordPrompt).toBe(customWordPrompt)
+    expect(service.saveDictionaryPrompt(customWordPrompt).ok).toBe(true)
+    expect(prefs.get(PREF_KEYS.dictionaryPrompt)).toBe(customWordPrompt)
+    expect(service.snapshot().dictionaryPrompt).toBe(customWordPrompt)
 
     // 恢复默认本身也是一次保存。
-    service.resetWordPrompt()
-    expect(prefs.get(PREF_KEYS.wordPrompt)).toBe(DEFAULT_WORD_PROMPT)
-    expect(service.snapshot().wordPrompt).toBe(DEFAULT_WORD_PROMPT)
+    service.resetDictionaryPrompt()
+    expect(prefs.get(PREF_KEYS.dictionaryPrompt)).toBe(DEFAULT_DICTIONARY_PROMPT)
+    expect(service.snapshot().dictionaryPrompt).toBe(DEFAULT_DICTIONARY_PROMPT)
 
     // 先保存非法句子 prompt，再保存合法值。
     before = prefs.snapshot()
-    expect(service.saveSentencePrompt('Translate {{text}}').ok).toBe(false)
+    expect(service.savePlainPrompt('Translate {{text}}').ok).toBe(false)
     expect(prefs.snapshot()).toEqual(before)
 
     const customSentencePrompt = 'Translate {{text}} to {{target_language}}'
-    expect(service.saveSentencePrompt(customSentencePrompt).ok).toBe(true)
-    expect(service.snapshot().sentencePrompt).toBe(customSentencePrompt)
+    expect(service.savePlainPrompt(customSentencePrompt).ok).toBe(true)
+    expect(service.snapshot().plainPrompt).toBe(customSentencePrompt)
 
     // 共 5 次成功保存；失败的保存从不通知。
     expect(notifications).toHaveBeenCalledTimes(5)
@@ -143,8 +143,8 @@ describe('settings service flow', () => {
         baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
         model: 'gemini-2.0-flash',
       },
-      wordPrompt: DEFAULT_WORD_PROMPT,
-      sentencePrompt: customSentencePrompt,
+      dictionaryPrompt: DEFAULT_DICTIONARY_PROMPT,
+      plainPrompt: customSentencePrompt,
       version: 5,
     })
   })
@@ -170,9 +170,9 @@ describe('settings service flow', () => {
       baseUrl: '',
       model: '',
     })).not.toThrow()
-    expect(() => service.saveWordPrompt('{{word}} {{sentence}} {{dictionary}} {{target_language}}'))
+    expect(() => service.saveDictionaryPrompt('{{word}} {{sentence}} {{dictionary}} {{target_language}}'))
       .not.toThrow()
-    expect(() => service.resetWordPrompt()).not.toThrow()
+    expect(() => service.resetDictionaryPrompt()).not.toThrow()
     expect(service.snapshot().version).toBe(0)
 
     prefs.set = originalSet

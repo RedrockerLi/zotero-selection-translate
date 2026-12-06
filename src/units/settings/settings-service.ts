@@ -4,8 +4,8 @@ import {
   PREF_KEYS,
 } from '../../foundation/constants'
 import {
-  DEFAULT_SENTENCE_PROMPT,
-  DEFAULT_WORD_PROMPT,
+  DEFAULT_DICTIONARY_PROMPT,
+  DEFAULT_PLAIN_PROMPT,
 } from '../../foundation/defaults'
 import type { Logger, PrefsPort } from '../../foundation/ports'
 import type { PromptEngine, SettingsService } from '../../foundation/interfaces'
@@ -28,11 +28,11 @@ import {
 export interface SettingsServiceDeps {
   prefs: PrefsPort
   /** Prompt 校验由 PromptEngine 负责，这里只注入校验函数，避免依赖具体 unit。 */
-  promptEngine: Pick<PromptEngine, 'validateWordPrompt' | 'validateSentencePrompt'>
+  promptEngine: Pick<PromptEngine, 'validateDictionaryPrompt' | 'validatePlainPrompt'>
   logger?: Logger
 }
 
-type PromptField = typeof SETTINGS_FIELD.wordPrompt | typeof SETTINGS_FIELD.sentencePrompt
+type PromptField = typeof SETTINGS_FIELD.dictionaryPrompt | typeof SETTINGS_FIELD.plainPrompt
 
 interface PrefWrite {
   key: string
@@ -84,8 +84,8 @@ class DefaultSettingsService implements SettingsService {
         baseUrl: this.readString(PREF_KEYS.baseUrl),
         model: this.readString(PREF_KEYS.model),
       },
-      wordPrompt: this.readPrompt(PREF_KEYS.wordPrompt, DEFAULT_WORD_PROMPT),
-      sentencePrompt: this.readPrompt(PREF_KEYS.sentencePrompt, DEFAULT_SENTENCE_PROMPT),
+      dictionaryPrompt: this.readPrompt(PREF_KEYS.dictionaryPrompt, DEFAULT_DICTIONARY_PROMPT),
+      plainPrompt: this.readPrompt(PREF_KEYS.plainPrompt, DEFAULT_PLAIN_PROMPT),
       version: this.revision,
     }
   }
@@ -114,20 +114,20 @@ class DefaultSettingsService implements SettingsService {
     ])
   }
 
-  saveWordPrompt(value: string): ValidationResult<void> {
-    return this.savePrompt(SETTINGS_FIELD.wordPrompt, value)
+  saveDictionaryPrompt(value: string): ValidationResult<void> {
+    return this.savePrompt(SETTINGS_FIELD.dictionaryPrompt, value)
   }
 
-  saveSentencePrompt(value: string): ValidationResult<void> {
-    return this.savePrompt(SETTINGS_FIELD.sentencePrompt, value)
+  savePlainPrompt(value: string): ValidationResult<void> {
+    return this.savePrompt(SETTINGS_FIELD.plainPrompt, value)
   }
 
-  resetWordPrompt(): void {
-    this.resetPrompt(SETTINGS_FIELD.wordPrompt, DEFAULT_WORD_PROMPT)
+  resetDictionaryPrompt(): void {
+    this.resetPrompt(SETTINGS_FIELD.dictionaryPrompt, DEFAULT_DICTIONARY_PROMPT)
   }
 
-  resetSentencePrompt(): void {
-    this.resetPrompt(SETTINGS_FIELD.sentencePrompt, DEFAULT_SENTENCE_PROMPT)
+  resetPlainPrompt(): void {
+    this.resetPrompt(SETTINGS_FIELD.plainPrompt, DEFAULT_PLAIN_PROMPT)
   }
 
   subscribe(callback: (snapshot: SettingsSnapshot) => void): () => void {
@@ -168,9 +168,9 @@ class DefaultSettingsService implements SettingsService {
   private validatePrompt(field: PromptField, value: string): FieldError[] | null {
     let result: ValidationResult<void>
     try {
-      result = field === SETTINGS_FIELD.wordPrompt
-        ? this.promptEngine.validateWordPrompt(value)
-        : this.promptEngine.validateSentencePrompt(value)
+      result = field === SETTINGS_FIELD.dictionaryPrompt
+        ? this.promptEngine.validateDictionaryPrompt(value)
+        : this.promptEngine.validatePlainPrompt(value)
     }
     catch (error) {
       this.logger?.error('settings.prompt-validation-failed', {

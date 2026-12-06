@@ -105,7 +105,7 @@ describe('word failure and retry paths', () => {
     const http = new FakeHttp()
     http.route(/dictionaryapi\.com/, { body: JSON.stringify(mwWentResponse) })
     http.route(/ai\.example\.test/, {
-      body: JSON.stringify(chatEnvelope(wordPayload({ meaning_in_context: '去' }))),
+      body: JSON.stringify(chatEnvelope('去')),
     })
     const created = await createHost({ http, setMwKey: false })
     host = created.host

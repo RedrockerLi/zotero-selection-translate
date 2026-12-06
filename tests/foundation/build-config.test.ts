@@ -72,6 +72,7 @@ describe('build configuration', () => {
       'src/static/content/preferences.xhtml',
       'src/static/content/preferences.css',
       'src/static/content/icon.svg',
+      'src/static/content/mw-logo.png',
       'locale/zh-CN/zotero-selection-translate.ftl',
       'locale/en-US/zotero-selection-translate.ftl',
     ]) {
@@ -87,5 +88,6 @@ describe('build configuration', () => {
     expect(source).toContain('src/units/preferences/preferences.ts')
     expect(source).toContain('zipSync')
     expect(source).toContain('zotero-selection-translate-')
+    expect(source).toContain('content/mw-logo.png')
   })
 })

@@ -12,14 +12,15 @@ import type { L10nKey } from '../../foundation/l10n'
 import type { Logger } from '../../foundation/ports'
 import type {
   CardEvent,
+  DictionaryAiPayload,
   DictionaryResult,
   DictionaryStatus,
   ErrorShape,
   RetryScope,
-  WordAiPayload,
   WordInput,
   WordResult,
 } from '../../foundation/types'
+import { isRecord } from '../../foundation/util'
 
 export interface WordPipelineDeps {
   dictionary: DictionaryService
@@ -79,6 +80,11 @@ function invalidJsonError(retryScope: RetryScope): ErrorShape {
     retryable: true,
     retryScope,
   }).app
+}
+
+/** 接口层把 reference 暴露为 unknown；只有 available 的引用才走词典 Prompt。 */
+function hasAvailableReference(value: unknown): boolean {
+  return isRecord(value) && value.available === true
 }
 
 /** 从异常对象的 code 推断词典不可用状态；无法判断时按网络失败处理。 */
@@ -228,13 +234,21 @@ export function createWordPipeline(deps: WordPipelineDeps): WordPipeline {
       if (signal.aborted) return
 
       const reference = deps.mw.buildReference(dictionaryResult, word)
-      const prompt = deps.prompt.buildWordPrompt({
-        template: input.settings.wordPrompt,
-        word,
-        sentence: input.context.sentence,
-        dictionary: reference,
-        targetLanguage,
-      })
+      const useDictionary = hasAvailableReference(reference)
+      const prompt = useDictionary
+        ? deps.prompt.buildDictionaryPrompt({
+            template: input.settings.dictionaryPrompt,
+            word,
+            sentence: input.context.sentence,
+            dictionary: reference,
+            targetLanguage,
+          })
+        : deps.prompt.buildPlainPrompt({
+            template: input.settings.plainPrompt,
+            selection: displayWord,
+            context: input.context.sentence,
+            targetLanguage,
+          })
 
       let responseText: string
       let truncated = false
@@ -279,28 +293,45 @@ export function createWordPipeline(deps: WordPipelineDeps): WordPipeline {
         return
       }
 
-      let payload: WordAiPayload | undefined
-      try {
-        const parsed = deps.prompt.parseWordResponse(responseText)
-        if (parsed.ok) payload = parsed.value
-      }
-      catch (error) {
-        if (signal.aborted || isCancelled(error)) return
-      }
+      let result: WordResult
+      if (useDictionary) {
+        let payload: DictionaryAiPayload | undefined
+        try {
+          const parsed = deps.prompt.parseDictionaryResponse(responseText)
+          if (parsed.ok) payload = parsed.value
+        }
+        catch (error) {
+          if (signal.aborted || isCancelled(error)) return
+        }
 
-      if (!payload) {
+        if (!payload) {
+          if (signal.aborted) return
+          events.emit({
+            type: 'word-error',
+            result: stageResult,
+            dictionaryResult,
+            error: invalidJsonError(aiRetryScope(dictionaryResult)),
+          })
+          return
+        }
+
         if (signal.aborted) return
-        events.emit({
-          type: 'word-error',
-          result: stageResult,
-          dictionaryResult,
-          error: invalidJsonError(aiRetryScope(dictionaryResult)),
-        })
-        return
+        result = deps.mw.assemble(payload, dictionaryResult, displayWord)
+      }
+      else {
+        if (!responseText.trim()) {
+          if (signal.aborted) return
+          events.emit({
+            type: 'word-error',
+            result: stageResult,
+            dictionaryResult,
+            error: invalidJsonError(aiRetryScope(dictionaryResult)),
+          })
+          return
+        }
+        result = deps.mw.assemblePlain(responseText, dictionaryResult, displayWord)
       }
 
-      if (signal.aborted) return
-      const result = deps.mw.assemble(payload, dictionaryResult, displayWord)
       if (signal.aborted) return
       events.emit({ type: 'word-complete', result })
     },

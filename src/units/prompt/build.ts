@@ -1,6 +1,6 @@
 import {
-  SENTENCE_PROMPT_SUFFIX,
-  WORD_PROMPT_SUFFIX,
+  DICTIONARY_PROMPT_SUFFIX,
+  PLAIN_PROMPT_SUFFIX,
 } from '../../foundation/defaults'
 import type { TargetLanguage } from '../../foundation/types'
 import { replaceTemplateVariables } from '../../foundation/util'
@@ -12,7 +12,7 @@ export const NO_SENTENCE_TEXT = '(no surrounding sentence available)'
 /** “测试连接”使用的最小词典引用。 */
 const TEST_DICTIONARY_REFERENCE = '{"available":false}'
 
-export interface BuildWordPromptInput {
+export interface BuildDictionaryPromptInput {
   template: string
   word: string
   sentence: string | null
@@ -20,42 +20,45 @@ export interface BuildWordPromptInput {
   targetLanguage: TargetLanguage
 }
 
-export interface BuildSentencePromptInput {
+export interface BuildPlainPromptInput {
   template: string
-  text: string
+  selection: string
+  context: string | null
   targetLanguage: TargetLanguage
 }
 
 /**
- * 构造单词请求。变量为单次字面替换：替换值中的 $& 等序列不会被展开，
+ * 构造有词典请求。变量为单次字面替换：替换值中的 $& 等序列不会被展开，
  * 结果末尾追加不可编辑的固定后缀。
  */
-export function buildWordPromptText(input: BuildWordPromptInput): string {
+export function buildDictionaryPromptText(input: BuildDictionaryPromptInput): string {
   const replaced = replaceTemplateVariables(input.template, {
     word: input.word,
     sentence: input.sentence ?? NO_SENTENCE_TEXT,
     dictionary: JSON.stringify(input.dictionary, null, 2) ?? 'null',
     target_language: targetLanguageName(input.targetLanguage),
   })
-  return `${replaced}\n\n${WORD_PROMPT_SUFFIX}`
+  return `${replaced}\n\n${DICTIONARY_PROMPT_SUFFIX}`
 }
 
-/** 构造句子请求；同样为单次字面替换并追加固定后缀。 */
-export function buildSentencePromptText(input: BuildSentencePromptInput): string {
+/** 构造无词典请求；同样为单次字面替换并追加固定后缀。 */
+export function buildPlainPromptText(input: BuildPlainPromptInput): string {
   const replaced = replaceTemplateVariables(input.template, {
-    text: input.text,
+    selection: input.selection,
+    context: input.context ?? NO_SENTENCE_TEXT,
     target_language: targetLanguageName(input.targetLanguage),
   })
-  return `${replaced}\n\n${SENTENCE_PROMPT_SUFFIX}`
+  return `${replaced}\n\n${PLAIN_PROMPT_SUFFIX}`
 }
 
-/** 测试连接用的最小请求文本；使用固定的最小变量值，不追加后缀。 */
+/** 测试连接用的最小请求文本；填充两套 Prompt 的变量，不追加后缀。 */
 export function renderTestPromptText(
   template: string,
   targetLanguage: TargetLanguage,
 ): string {
   return replaceTemplateVariables(template, {
-    text: 'Hello',
+    selection: 'Hello',
+    context: '',
     word: 'hello',
     sentence: NO_SENTENCE_TEXT,
     dictionary: TEST_DICTIONARY_REFERENCE,

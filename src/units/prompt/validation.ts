@@ -1,12 +1,12 @@
 import { LIMITS } from '../../foundation/constants'
 import {
-  SENTENCE_PROMPT_VARIABLES,
-  WORD_PROMPT_VARIABLES,
+  DICTIONARY_PROMPT_VARIABLES,
+  PLAIN_PROMPT_VARIABLES,
 } from '../../foundation/defaults'
 import type { FieldError, ValidationResult } from '../../foundation/types'
 import { utf8Bytes } from '../../foundation/util'
 
-export type PromptKind = 'word' | 'sentence'
+export type PromptKind = 'dictionary' | 'plain'
 
 function variableNames(
   placeholders: readonly string[],
@@ -16,14 +16,14 @@ function variableNames(
 
 /** 变量名单与 foundation 的默认模板定义保持一致。 */
 const REQUIRED_VARIABLES: Record<PromptKind, readonly string[]> = {
-  word: variableNames(WORD_PROMPT_VARIABLES),
-  sentence: variableNames(SENTENCE_PROMPT_VARIABLES),
+  dictionary: variableNames(DICTIONARY_PROMPT_VARIABLES),
+  plain: variableNames(PLAIN_PROMPT_VARIABLES),
 }
 
 /** FieldError 中使用的字段名，与 SettingsSnapshot 的字段一致。 */
 const FIELD_NAMES: Record<PromptKind, string> = {
-  word: 'wordPrompt',
-  sentence: 'sentencePrompt',
+  dictionary: 'dictionaryPrompt',
+  plain: 'plainPrompt',
 }
 
 /**

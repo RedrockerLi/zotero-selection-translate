@@ -103,9 +103,10 @@ export function createSentencePipeline(deps: SentencePipelineDeps): SentencePipe
 
       let streamed = ''
       try {
-        const prompt = deps.prompt.buildSentencePrompt({
-          template: input.settings.sentencePrompt,
-          text,
+        const prompt = deps.prompt.buildPlainPrompt({
+          template: input.settings.plainPrompt,
+          selection: text,
+          context: '',
           targetLanguage,
         })
         if (signal.aborted) return

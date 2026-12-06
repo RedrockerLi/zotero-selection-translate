@@ -170,6 +170,9 @@ export function createFakeMwTools(normalize: MwTools['normalize']): MwTools {
     assemble: () => {
       throw new Error('assemble is not used by the dictionary service')
     },
+    assemblePlain: () => {
+      throw new Error('assemblePlain is not used by the dictionary service')
+    },
     pronunciationUrl: () => undefined,
     isPronunciationUrl: () => false,
   }

@@ -1,5 +1,5 @@
 import type { MwTools } from '../../foundation/interfaces'
-import { assembleWordResult } from './assemble'
+import { assembleDictionaryWordResult, assemblePlainWordResult } from './assemble'
 import { normalizeLearnersResponse, normalizeMwResponse } from './normalize'
 import { isPronunciationUrl, pronunciationUrl } from './pronunciation'
 import { buildDictionaryReference } from './reference'
@@ -9,14 +9,16 @@ export function createMwTools(): MwTools {
   return {
     normalize: normalizeMwResponse,
     buildReference: buildDictionaryReference,
-    assemble: assembleWordResult,
+    assemble: assembleDictionaryWordResult,
+    assemblePlain: assemblePlainWordResult,
     pronunciationUrl,
     isPronunciationUrl,
   }
 }
 
 export {
-  assembleWordResult,
+  assembleDictionaryWordResult,
+  assemblePlainWordResult,
   buildDictionaryReference,
   normalizeLearnersResponse,
   normalizeMwResponse,

@@ -1,4 +1,4 @@
-import { SENTENCE_PROMPT_SUFFIX } from '../foundation/defaults'
+import { PLAIN_PROMPT_SUFFIX } from '../foundation/defaults'
 import { createError, isPluginError } from '../foundation/errors'
 import type {
   AiClient,
@@ -34,12 +34,12 @@ export function createTestConnection(deps: {
     }
     try {
       const rendered = deps.prompt.renderTestPrompt(
-        settings.sentencePrompt,
+        settings.plainPrompt,
         settings.targetLanguage,
       )
-      const prompt = rendered.trimEnd().endsWith(SENTENCE_PROMPT_SUFFIX)
+      const prompt = rendered.trimEnd().endsWith(PLAIN_PROMPT_SUFFIX)
         ? rendered
-        : `${rendered.trimEnd()}\n\n${SENTENCE_PROMPT_SUFFIX}`
+        : `${rendered.trimEnd()}\n\n${PLAIN_PROMPT_SUFFIX}`
       const result = await deps.ai.testConnection({
         config: {
           protocol: settings.ai.protocol,

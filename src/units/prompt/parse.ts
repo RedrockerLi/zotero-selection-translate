@@ -1,10 +1,10 @@
 import { ERROR_CODES, LIMITS } from '../../foundation/constants'
 import { RESPONSE_FIELDS } from '../../foundation/defaults'
-import type { ValidationResult, WordAiPayload } from '../../foundation/types'
+import type { DictionaryAiPayload, ValidationResult } from '../../foundation/types'
 import { isRecord, strictJsonParse, truncate } from '../../foundation/util'
 
 /** AI 响应异常统一使用固定错误键，不做任何修复。 */
-function invalidResponse(): ValidationResult<WordAiPayload> {
+function invalidResponse(): ValidationResult<DictionaryAiPayload> {
   return {
     ok: false,
     errors: [
@@ -27,12 +27,13 @@ function truncateMeaning(value: string): string {
 }
 
 /**
- * 严格解析单词 AI 响应：不允许 Markdown 围栏、前后解释或多个 JSON。
- * 五个字段必须存在且为字符串，meaning_in_context 去空白后不得为空。
+ * 严格解析有词典 AI 响应：不允许 Markdown 围栏、前后解释或多个 JSON。
+ * 三个字段必须存在且为字符串，meaning_in_context 去空白后不得为空；
+ * lemma 与 context_sense_id 可以为空，由组装阶段判断义项是否匹配。
  */
-export function parseWordResponseText(
+export function parseDictionaryResponseText(
   text: string,
-): ValidationResult<WordAiPayload> {
+): ValidationResult<DictionaryAiPayload> {
   let parsed: unknown
   try {
     parsed = strictJsonParse(text)
@@ -55,9 +56,7 @@ export function parseWordResponseText(
     value: {
       lemma: parsed.lemma as string,
       context_sense_id: parsed.context_sense_id as string,
-      part_of_speech: parsed.part_of_speech as string,
       meaning_in_context: truncateMeaning(meaning),
-      english_definition: parsed.english_definition as string,
     },
   }
 }

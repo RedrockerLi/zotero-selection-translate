@@ -1,4 +1,4 @@
-import { DEFAULT_WORD_PROMPT } from '../../../src/foundation/defaults'
+import { DEFAULT_DICTIONARY_PROMPT } from '../../../src/foundation/defaults'
 import type {
   AiClient,
   DictionaryService,
@@ -20,7 +20,7 @@ import type {
   SettingsSnapshot,
   TargetLanguage,
   ValidationResult,
-  WordAiPayload,
+  DictionaryAiPayload,
   WordContext,
   WordInput,
   WordResult,
@@ -34,8 +34,8 @@ export const defaultSettings: SettingsSnapshot = {
     baseUrl: 'https://api.example.com/v1',
     model: 'test-model',
   },
-  wordPrompt: DEFAULT_WORD_PROMPT,
-  sentencePrompt: 'Translate the following text into {{target_language}}.\n{{text}}',
+  dictionaryPrompt: DEFAULT_DICTIONARY_PROMPT,
+  plainPrompt: 'Translate {{selection}} into {{target_language}}.\nContext: {{context}}',
   version: 1,
 }
 
@@ -44,12 +44,10 @@ export const defaultAiConfig: AiConfig = {
   apiKey: 'test-key',
 }
 
-export const defaultPayload: WordAiPayload = {
+export const defaultPayload: DictionaryAiPayload = {
   lemma: 'go',
   context_sense_id: 'go:1#0',
-  part_of_speech: 'verb',
   meaning_in_context: '去；前往',
-  english_definition: 'to move or travel to a place',
 }
 
 export function makeInput(overrides: {
@@ -186,9 +184,10 @@ function fakeAi(
   }
 }
 
-type BuildWordInput = Parameters<PromptEngine['buildWordPrompt']>[0]
+type BuildWordInput = Parameters<PromptEngine['buildDictionaryPrompt']>[0]
+type BuildPlainInput = Parameters<PromptEngine['buildPlainPrompt']>[0]
 
-function invalidWordResponse(): ValidationResult<WordAiPayload> {
+function invalidWordResponse(): ValidationResult<DictionaryAiPayload> {
   return {
     ok: false,
     errors: [
@@ -201,7 +200,7 @@ function invalidWordResponse(): ValidationResult<WordAiPayload> {
   }
 }
 
-function defaultParseWordResponse(text: string): ValidationResult<WordAiPayload> {
+function defaultParseDictionaryResponse(text: string): ValidationResult<DictionaryAiPayload> {
   let parsed: unknown
   try {
     parsed = JSON.parse(text)
@@ -210,8 +209,13 @@ function defaultParseWordResponse(text: string): ValidationResult<WordAiPayload>
     return invalidWordResponse()
   }
   if (!parsed || typeof parsed !== 'object') return invalidWordResponse()
-  const value = parsed as WordAiPayload
-  if (typeof value.meaning_in_context !== 'string' || !value.meaning_in_context.trim()) {
+  const value = parsed as DictionaryAiPayload
+  if (
+    typeof value.lemma !== 'string'
+    || typeof value.context_sense_id !== 'string'
+    || typeof value.meaning_in_context !== 'string'
+    || !value.meaning_in_context.trim()
+  ) {
     return invalidWordResponse()
   }
   return { ok: true, value }
@@ -219,35 +223,48 @@ function defaultParseWordResponse(text: string): ValidationResult<WordAiPayload>
 
 interface FakePrompt extends PromptEngine {
   buildInputs: BuildWordInput[]
+  plainBuildInputs: BuildPlainInput[]
   parseTexts: string[]
 }
 
 function fakePrompt(options: {
   build?: (input: BuildWordInput) => string
-  parse?: (text: string) => ValidationResult<WordAiPayload>
+  buildPlain?: (input: BuildPlainInput) => string
+  parse?: (text: string) => ValidationResult<DictionaryAiPayload>
 } = {}): FakePrompt {
   const buildInputs: BuildWordInput[] = []
+  const plainBuildInputs: BuildPlainInput[] = []
   const parseTexts: string[] = []
   return {
     buildInputs,
+    plainBuildInputs,
     parseTexts,
-    validateWordPrompt: () => ({ ok: true, value: undefined }),
-    validateSentencePrompt: () => ({ ok: true, value: undefined }),
-    buildWordPrompt: input => {
+    validateDictionaryPrompt: () => ({ ok: true, value: undefined }),
+    validatePlainPrompt: () => ({ ok: true, value: undefined }),
+    buildDictionaryPrompt: input => {
       buildInputs.push(input)
       return options.build ? options.build(input) : `PROMPT:${input.word}`
     },
-    buildSentencePrompt: () => '',
+    buildPlainPrompt: input => {
+      plainBuildInputs.push(input)
+      return options.buildPlain ? options.buildPlain(input) : `PLAIN:${input.selection}`
+    },
     renderTestPrompt: () => '',
-    parseWordResponse: text => {
+    parseDictionaryResponse: text => {
       parseTexts.push(text)
-      return (options.parse ?? defaultParseWordResponse)(text)
+      return (options.parse ?? defaultParseDictionaryResponse)(text)
     },
   }
 }
 
 type AssembleInput = {
-  payload: WordAiPayload
+  payload: DictionaryAiPayload
+  result: DictionaryResult
+  originalWord: string
+}
+
+type AssemblePlainInput = {
+  meaning: string
   result: DictionaryResult
   originalWord: string
 }
@@ -259,6 +276,7 @@ interface FakeMw extends MwTools {
     reference: unknown
   }>
   assembleCalls: AssembleInput[]
+  assemblePlainCalls: AssemblePlainInput[]
 }
 
 const defaultReference = {
@@ -270,16 +288,23 @@ const defaultReference = {
 function fakeMw(options: {
   reference?: unknown
   assemble?: (
-    payload: WordAiPayload,
+    payload: DictionaryAiPayload,
+    result: DictionaryResult,
+    originalWord: string,
+  ) => WordResult
+  assemblePlain?: (
+    meaning: string,
     result: DictionaryResult,
     originalWord: string,
   ) => WordResult
 } = {}): FakeMw {
   const referenceCalls: FakeMw['referenceCalls'] = []
   const assembleCalls: AssembleInput[] = []
+  const assemblePlainCalls: AssemblePlainInput[] = []
   return {
     referenceCalls,
     assembleCalls,
+    assemblePlainCalls,
     normalize: () => hitLookup,
     buildReference: (result, word) => {
       const reference = options.reference ?? defaultReference
@@ -293,11 +318,25 @@ function fakeMw(options: {
         word: originalWord,
         displayWord: originalWord,
         lemma: payload.lemma || originalWord,
-        partOfSpeech: payload.part_of_speech || undefined,
         meaningInContext: payload.meaning_in_context,
-        englishDefinition: payload.english_definition || undefined,
         dictionaryStatus: result.status,
         usedDictionary: result.available,
+      })
+    },
+    assemblePlain: (meaning, result, originalWord) => {
+      assemblePlainCalls.push({ meaning, result, originalWord })
+      if (options.assemblePlain) return options.assemblePlain(meaning, result, originalWord)
+      return makeWordResult({
+        word: originalWord,
+        displayWord: originalWord,
+        lemma: originalWord,
+        partOfSpeech: undefined,
+        ipa: undefined,
+        audioUrl: undefined,
+        meaningInContext: meaning,
+        englishDefinition: undefined,
+        dictionaryStatus: result.status,
+        usedDictionary: false,
       })
     },
     pronunciationUrl: () => undefined,
@@ -369,12 +408,18 @@ export function createHarness(options: {
   ai?: (input: AiCompleteInput) => Promise<AiCompleteOutput>
   prompt?: {
     build?: (input: BuildWordInput) => string
-    parse?: (text: string) => ValidationResult<WordAiPayload>
+    buildPlain?: (input: BuildPlainInput) => string
+    parse?: (text: string) => ValidationResult<DictionaryAiPayload>
   }
   mw?: {
     reference?: unknown
     assemble?: (
-      payload: WordAiPayload,
+      payload: DictionaryAiPayload,
+      result: DictionaryResult,
+      originalWord: string,
+    ) => WordResult
+    assemblePlain?: (
+      meaning: string,
       result: DictionaryResult,
       originalWord: string,
     ) => WordResult

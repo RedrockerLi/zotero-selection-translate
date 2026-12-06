@@ -5,8 +5,8 @@ import {
   DEFAULT_TARGET_LANGUAGE,
 } from '../../../src/foundation/constants'
 import {
-  DEFAULT_SENTENCE_PROMPT,
-  DEFAULT_WORD_PROMPT,
+  DEFAULT_PLAIN_PROMPT,
+  DEFAULT_DICTIONARY_PROMPT,
 } from '../../../src/foundation/defaults'
 import type {
   PluginPublicApi,
@@ -65,10 +65,10 @@ export interface FakeCalls {
     baseUrl: string
     model: string
   }>
-  saveWordPrompt: string[]
-  saveSentencePrompt: string[]
-  resetWordPrompt: number
-  resetSentencePrompt: number
+  saveDictionaryPrompt: string[]
+  savePlainPrompt: string[]
+  resetDictionaryPrompt: number
+  resetPlainPrompt: number
   credentialGet: CredentialName[]
   credentialSet: Array<{ name: CredentialName; secret: string }>
   credentialClear: CredentialName[]
@@ -92,8 +92,8 @@ export interface FakePreferencesApi extends PluginPublicApi {
   ): void
   setSaveAiErrors(errors: FieldError[] | null): void
   setSaveTargetErrors(errors: FieldError[] | null): void
-  setSaveWordPromptErrors(errors: FieldError[] | null): void
-  setSaveSentencePromptErrors(errors: FieldError[] | null): void
+  setSaveDictionaryPromptErrors(errors: FieldError[] | null): void
+  setSavePlainPromptErrors(errors: FieldError[] | null): void
   setCredentialSetError(value: boolean): void
   setCredentialClearError(value: boolean): void
   setCredentialStatusError(value: boolean): void
@@ -131,8 +131,8 @@ export function makeSnapshot(
       model: 'test-model',
       ...(aiOverride ?? {}),
     },
-    wordPrompt: DEFAULT_WORD_PROMPT,
-    sentencePrompt: DEFAULT_SENTENCE_PROMPT,
+    dictionaryPrompt: DEFAULT_DICTIONARY_PROMPT,
+    plainPrompt: DEFAULT_PLAIN_PROMPT,
     version: 3,
     ...rest,
   }
@@ -177,8 +177,8 @@ export function createFakeApi(options: FakeApiOptions = {}): FakePreferencesApi 
     options.testResult ?? { ok: true, elapsedMs: 42 }
   let saveAiErrors: FieldError[] | null = null
   let saveTargetErrors: FieldError[] | null = null
-  let saveWordPromptErrors: FieldError[] | null = null
-  let saveSentencePromptErrors: FieldError[] | null = null
+  let saveDictionaryPromptErrors: FieldError[] | null = null
+  let savePlainPromptErrors: FieldError[] | null = null
   let credentialSetError = false
   let credentialClearError = false
   let credentialStatusError = false
@@ -188,10 +188,10 @@ export function createFakeApi(options: FakeApiOptions = {}): FakePreferencesApi 
   const calls: FakeCalls = {
     saveTargetLanguage: [],
     saveAiConnection: [],
-    saveWordPrompt: [],
-    saveSentencePrompt: [],
-    resetWordPrompt: 0,
-    resetSentencePrompt: 0,
+    saveDictionaryPrompt: [],
+    savePlainPrompt: [],
+    resetDictionaryPrompt: 0,
+    resetPlainPrompt: 0,
     credentialGet: [],
     credentialSet: [],
     credentialClear: [],
@@ -222,35 +222,35 @@ export function createFakeApi(options: FakeApiOptions = {}): FakePreferencesApi 
       }
       return ok()
     },
-    saveWordPrompt: (value: string): ValidationResult<void> => {
-      calls.saveWordPrompt.push(value)
-      if (saveWordPromptErrors) return { ok: false, errors: saveWordPromptErrors }
-      snapshotValue = { ...snapshotValue, wordPrompt: value, version: snapshotValue.version + 1 }
+    saveDictionaryPrompt: (value: string): ValidationResult<void> => {
+      calls.saveDictionaryPrompt.push(value)
+      if (saveDictionaryPromptErrors) return { ok: false, errors: saveDictionaryPromptErrors }
+      snapshotValue = { ...snapshotValue, dictionaryPrompt: value, version: snapshotValue.version + 1 }
       return ok()
     },
-    saveSentencePrompt: (value: string): ValidationResult<void> => {
-      calls.saveSentencePrompt.push(value)
-      if (saveSentencePromptErrors) return { ok: false, errors: saveSentencePromptErrors }
+    savePlainPrompt: (value: string): ValidationResult<void> => {
+      calls.savePlainPrompt.push(value)
+      if (savePlainPromptErrors) return { ok: false, errors: savePlainPromptErrors }
       snapshotValue = {
         ...snapshotValue,
-        sentencePrompt: value,
+        plainPrompt: value,
         version: snapshotValue.version + 1,
       }
       return ok()
     },
-    resetWordPrompt: (): void => {
-      calls.resetWordPrompt += 1
+    resetDictionaryPrompt: (): void => {
+      calls.resetDictionaryPrompt += 1
       snapshotValue = {
         ...snapshotValue,
-        wordPrompt: DEFAULT_WORD_PROMPT,
+        dictionaryPrompt: DEFAULT_DICTIONARY_PROMPT,
         version: snapshotValue.version + 1,
       }
     },
-    resetSentencePrompt: (): void => {
-      calls.resetSentencePrompt += 1
+    resetPlainPrompt: (): void => {
+      calls.resetPlainPrompt += 1
       snapshotValue = {
         ...snapshotValue,
-        sentencePrompt: DEFAULT_SENTENCE_PROMPT,
+        plainPrompt: DEFAULT_PLAIN_PROMPT,
         version: snapshotValue.version + 1,
       }
     },
@@ -366,11 +366,11 @@ export function createFakeApi(options: FakeApiOptions = {}): FakePreferencesApi 
     setSaveTargetErrors: errors => {
       saveTargetErrors = errors
     },
-    setSaveWordPromptErrors: errors => {
-      saveWordPromptErrors = errors
+    setSaveDictionaryPromptErrors: errors => {
+      saveDictionaryPromptErrors = errors
     },
-    setSaveSentencePromptErrors: errors => {
-      saveSentencePromptErrors = errors
+    setSavePlainPromptErrors: errors => {
+      savePlainPromptErrors = errors
     },
     setCredentialSetError: value => {
       credentialSetError = value
