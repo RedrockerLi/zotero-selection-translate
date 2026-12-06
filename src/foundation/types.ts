@@ -70,6 +70,7 @@ export interface AiConfig {
 export interface SelectionInput {
   text: string
   trimmed: string
+  /** Reader UI viewport coordinates (popup/card document), not the nested viewer iframe. */
   rect?: Rect
   anchorPoint?: readonly [number, number]
   pageLabel?: string

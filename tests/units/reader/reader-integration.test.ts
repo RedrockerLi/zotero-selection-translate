@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   createHarness,
+  createNestedReaderFixture,
   createPopupAppend,
-  createReaderDoc,
   fireDocumentEvent,
   fireEscape,
   firePointerDown,
@@ -12,7 +12,8 @@ import {
   makePopupEvent,
   rect,
   selectText,
-  standardReaderHtml,
+  standardViewerHtml,
+  stubFrameRect,
 } from './test-helpers'
 
 describe('reader button injection', () => {
@@ -39,7 +40,7 @@ describe('reader button injection', () => {
     h.append.finish()
 
     // Moving the live selection must not change what the captured button uses.
-    selectText(h.doc, 'home')
+    selectText(h.selectionDoc, 'home')
     h.deltas.click(button!)
     await flushMicrotasks()
 
@@ -47,7 +48,9 @@ describe('reader button injection', () => {
     const context = h.controller.state.translations[0]
     expect(context.selection.text).toBe('went')
     expect(context.selection.trimmed).toBe('went')
-    expect(context.range?.toString()).toBe('went')
+    // The Range belongs to the nested viewer document, so it is not exposed on
+    // TranslationContext (which describes the popup document).
+    expect(context.range).toBeUndefined()
     expect(range.toString()).toBe('went')
     expect(context.selection.rect).toEqual(rect(10, 20, 110, 40))
     expect(context.selection.readOnly).toBe(false)
@@ -61,12 +64,98 @@ describe('reader button injection', () => {
     }
   })
 
-  it('没有可用选区时不追加按钮', () => {
+  it('没有 DOM Selection 时仍按 annotation 文本追加按钮', () => {
     const h = createHarness()
     const event = makePopupEvent(h.doc, h.append, { text: 'went' })
     h.integration.handleRenderTextSelectionPopup(event)
-    expect(h.deltas.buttons()).toHaveLength(0)
-    expect(h.logger.events.some(entry => entry.event === 'reader.popup-skipped')).toBe(true)
+    expect(h.deltas.buttons()).toHaveLength(1)
+    expect(h.logger.events.some(entry => entry.event === 'reader.popup-skipped')).toBe(false)
+  })
+
+  it('PDF 选区位于嵌套 viewer iframe 时捕获 Range 并平移锚点', async () => {
+    const h = createHarness()
+    expect(h.viewer).not.toBeNull()
+    stubFrameRect(h.viewer!.frame, rect(24, 41, 124, 141))
+
+    const { button } = h.deltas.render({
+      needle: 'went',
+      text: 'went',
+      rects: [rect(10, 20, 110, 40)],
+    })
+    expect(button).not.toBeNull()
+    expect(h.doc.getSelection()?.rangeCount ?? 0).toBe(0)
+    expect(h.selectionDoc.getSelection()?.toString()).toBe('went')
+
+    h.deltas.click(button!)
+    await flushMicrotasks()
+
+    const context = h.controller.state.translations[0]
+    expect(context.selection.rect).toEqual(rect(34, 61, 134, 81))
+    expect(context.range).toBeUndefined()
+    expect(h.context.calls).toHaveLength(1)
+    expect(h.context.calls[0].doc).toBe(h.selectionDoc)
+    expect(h.context.calls[0].range.toString()).toBe('went')
+    expect(h.context.calls[0].range.startContainer.ownerDocument).toBe(h.selectionDoc)
+  })
+
+  it('多个 view 都有残留选区时优先弹窗所属 view 的 iframe', async () => {
+    const h = createHarness()
+
+    // A decoy viewer with a stale selection earlier in DOM order. The popup
+    // belongs to the primary React view, so the primary viewer must win.
+    const decoy = h.doc.createElement('iframe')
+    h.doc.body.prepend(decoy)
+    const decoyDoc = decoy.contentDocument!
+    decoyDoc.open()
+    decoyDoc.write(standardViewerHtml('Decoy passage went away.'))
+    decoyDoc.close()
+    selectText(decoyDoc, 'Decoy')
+
+    const { button } = h.deltas.render({ needle: 'went', text: 'went' })
+    h.deltas.click(button!)
+    await flushMicrotasks()
+
+    expect(h.context.calls[0].range.toString()).toBe('went')
+    expect(h.context.calls[0].range.startContainer.ownerDocument).toBe(h.selectionDoc)
+    expect(decoyDoc.getSelection()?.toString()).toBe('Decoy')
+  })
+
+  it('同文档选区（快照/内嵌内容）仍可捕获 Range', async () => {
+    const h = createHarness({ sameDoc: true })
+    const { button } = h.deltas.render({
+      needle: 'went',
+      text: 'went',
+      rects: [rect(10, 20, 110, 40)],
+    })
+    expect(button).not.toBeNull()
+
+    h.deltas.click(button!)
+    await flushMicrotasks()
+
+    const context = h.controller.state.translations[0]
+    expect(context.selection.rect).toEqual(rect(10, 20, 110, 40))
+    expect(context.range?.startContainer.ownerDocument).toBe(h.doc)
+    expect(h.context.calls[0].doc).toBe(h.doc)
+  })
+
+  it('无 DOM Selection 时锚点回退到选区弹窗矩形', async () => {
+    const h = createHarness()
+    const popup = h.doc.querySelector('.selection-popup')!
+    const popupRect = rect(40, 50, 240, 90)
+    Object.defineProperty(popup, 'getBoundingClientRect', {
+      configurable: true,
+      value: () => ({ ...popupRect, x: popupRect.left, y: popupRect.top, toJSON: () => popupRect }),
+    })
+
+    const event = makePopupEvent(h.doc, h.append, { text: 'went' })
+    h.integration.handleRenderTextSelectionPopup(event)
+    h.deltas.click(h.deltas.lastButton())
+    await flushMicrotasks()
+
+    const context = h.controller.state.translations[0]
+    expect(context.selection.rect).toEqual(popupRect)
+    expect(context.range).toBeUndefined()
+    expect(h.context.calls).toHaveLength(0)
   })
 
   it('只读阅读器不追加按钮', () => {
@@ -146,14 +235,14 @@ describe('translation context', () => {
     expect(context.aiConfigured).toBe(true)
     expect(context.aiKey).toBe('sk-secret')
     expect(context.doc).toBe(h.doc)
-    expect(context.range?.toString()).toBe('went')
+    expect(context.range).toBeUndefined()
     expect(context.reader).toBe(reader)
     expect(context.anchor).toEqual(rect(100, 80, 220, 100))
 
     expect(h.analyzer.translatableCalls).toEqual(['went'])
     expect(h.analyzer.analyzeCalls).toEqual(['went'])
     expect(h.context.calls).toHaveLength(1)
-    expect(h.context.calls[0].doc).toBe(h.doc)
+    expect(h.context.calls[0].doc).toBe(h.selectionDoc)
     expect(h.context.calls[0].word).toBe('went')
     expect(h.positioning.resolveCalls).toHaveLength(1)
     expect(h.positioning.resolveCalls[0].doc).toBe(h.doc)
@@ -336,7 +425,7 @@ describe('card closing conditions', () => {
     firePointerDown(button)
     expect(h.controller.state.closes).toHaveLength(0)
 
-    firePointerDown(h.doc.querySelector('.textLayer p')!)
+    firePointerDown(h.selectionDoc.querySelector('.textLayer p')!)
     expect(h.controller.state.closes).toEqual(['outside-click'])
 
     h.controller.state.active = true
@@ -345,7 +434,7 @@ describe('card closing conditions', () => {
     expect(h.controller.state.closes).toContain('escape')
 
     h.controller.state.active = true
-    fireScroll(h.doc.querySelector('.textLayer')!)
+    fireScroll(h.selectionDoc.querySelector('.textLayer')!)
     expect(h.controller.state.closes).toContain('scroll')
 
     h.controller.state.active = true
@@ -409,7 +498,7 @@ describe('lifecycle and multiple readers', () => {
 
     firePointerDown(h.doc.body)
     fireEscape(h.doc)
-    fireScroll(h.doc.querySelector('.textLayer')!)
+    fireScroll(h.selectionDoc.querySelector('.textLayer')!)
     fireWindowEvent(h.doc, 'resize')
     fireDocumentEvent(h.doc, 'visibilitychange')
     expect(h.controller.state.closes).toHaveLength(closesAfterStop)
@@ -430,9 +519,9 @@ describe('lifecycle and multiple readers', () => {
     expect(h.controller.state.translations).toHaveLength(1)
     expect(h.controller.state.active).toBe(true)
 
-    const secondFixture = createReaderDoc(standardReaderHtml('Another passage went away.'))
+    const secondFixture = createNestedReaderFixture('Another passage went away.')
     const secondAppend = createPopupAppend(secondFixture.doc)
-    const secondRange = selectText(secondFixture.doc, 'passage')
+    const secondRange = selectText(secondFixture.viewer!.doc, 'passage')
     expect(secondRange.toString()).toBe('passage')
     h.integration.handleRenderTextSelectionPopup(
       makePopupEvent(secondFixture.doc, secondAppend, { text: 'passage' }),

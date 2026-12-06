@@ -84,6 +84,28 @@ describe('selection trigger', () => {
     assert.equal(whitespace.button, undefined)
   })
 
+  it('injects the button from annotation text when no DOM selection exists', async () => {
+    const http = new FakeHttp()
+    http.route(/dictionaryapi\.com/, { body: JSON.stringify([]) })
+    http.route(/ai\.example\.test/, { stream: { manual: true } })
+    const created = await createHost(http)
+    host = created.host
+    dataDir = created.dataDir
+
+    const scenario = createReaderScenario({ text: 'The team went home.', selection: '' })
+    assert.ok(scenario.viewer)
+    assert.equal(scenario.doc.getSelection()?.rangeCount ?? 0, 0)
+    assert.equal(scenario.selectionDoc.getSelection()?.rangeCount ?? 0, 0)
+
+    dispatchPopup(host, scenario, { text: 'went' })
+    assert.ok(scenario.button)
+    click(scenario.button)
+    await until(() => card(scenario.doc) !== null, 'card')
+
+    // The card mounts in the reader UI document, never in the viewer iframe.
+    assert.equal(scenario.viewer!.doc.querySelector('[data-ztr-card]'), null)
+  })
+
   it('does not inject the button in a read-only reader', async () => {
     const http = new FakeHttp()
     const created = await createHost(http)

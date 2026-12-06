@@ -8,10 +8,12 @@ import { FakeHttp } from '../helpers/fake-http'
 import {
   createReaderDoc,
   createPopupAppend,
-  standardReaderHtml,
+  standardReaderPopupHtml,
+  standardViewerHtml,
   stubRangeRects,
   selectText,
   rect,
+  type ViewerFixture,
 } from '../helpers/reader-dom'
 import type { FakeZoteroOptions } from '../helpers/fake-zotero'
 import { createFakeZotero } from '../helpers/fake-zotero'
@@ -130,7 +132,12 @@ export async function createPluginHost(options: PluginHostOptions): Promise<Plug
 
 export interface ReaderScenario {
   dom: JSDOM
+  /** Outer reader UI document hosting the popup, button, and card. */
   doc: Document
+  /** Nested viewer document holding the text layer, like Zotero's PDF view. */
+  viewer: ViewerFixture | null
+  /** Document that owns the live selection. */
+  selectionDoc: Document
   button: HTMLButtonElement
   popup: ReturnType<typeof createPopupAppend>
 }
@@ -139,16 +146,35 @@ export function createReaderScenario(options: {
   text: string
   selection: string
   html?: string
+  viewerHtml?: string
   rects?: ReturnType<typeof rect>[]
   cloneNodes?: boolean
 }): ReaderScenario {
-  const { dom, doc, window } = createReaderDoc(options.html ?? standardReaderHtml(options.text))
-  const range = selectText(doc, options.selection)
-  stubRangeRects(range, options.rects ?? [rect(100, 120, 180, 140)])
+  const fixture = options.html === undefined
+    ? createReaderDoc(
+        standardReaderPopupHtml(),
+        options.viewerHtml ?? standardViewerHtml(options.text),
+      )
+    : createReaderDoc(options.html)
+  const { dom, doc, viewer } = fixture
+  const window = dom.window as unknown as Window
+  const selectionDoc = viewer?.doc ?? doc
+  // An empty selection models a reader that exposes annotation text only.
+  if (options.selection) {
+    const range = selectText(selectionDoc, options.selection)
+    stubRangeRects(range, options.rects ?? [rect(100, 120, 180, 140)])
+  }
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1024 })
   Object.defineProperty(window, 'innerHeight', { configurable: true, value: 768 })
   const popup = createPopupAppend(doc, { cloneNodes: options.cloneNodes ?? true })
-  return { dom, doc, button: undefined as unknown as HTMLButtonElement, popup }
+  return {
+    dom,
+    doc,
+    viewer,
+    selectionDoc,
+    button: undefined as unknown as HTMLButtonElement,
+    popup,
+  }
 }
 
 export function dispatchPopup(

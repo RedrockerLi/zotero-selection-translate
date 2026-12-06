@@ -44,9 +44,16 @@ interface RawPopupParams {
 }
 
 interface CapturedSelection {
+  /** Document that owns the captured Range; for PDF this is the viewer iframe. */
+  doc: Document
   range: Range
-  text: string
   rect?: Rect
+}
+
+interface ViewCandidate {
+  doc: Document
+  /** Iframe element in the popup document when the selection lives in a child view. */
+  frame: Element | null
 }
 
 interface SelectionRecord {
@@ -54,7 +61,9 @@ interface SelectionRecord {
   doc: Document
   reader: unknown
   selection: SelectionInput
-  range: Range
+  range: Range | null
+  /** Document containing the selection; differs from `doc` for PDF/EPUB views. */
+  selectionDoc: Document | null
   identity: SelectionIdentity
   button: HTMLButtonElement
   /** Bumped per popup render; an async click from an older render is discarded. */
@@ -154,7 +163,94 @@ function rangeRect(range: Range): Rect | undefined {
   return { left, top, right, bottom, width: right - left, height: bottom - top }
 }
 
-function captureSelection(doc: Document): CapturedSelection | null {
+function isIframeElement(value: unknown): value is Element {
+  if (!value || typeof value !== 'object') return false
+  try {
+    const element = value as Element
+    return element.nodeType === 1 && (element.nodeName ?? '').toLowerCase() === 'iframe'
+  }
+  catch {
+    return false
+  }
+}
+
+function iframeDocument(frame: unknown): Document | null {
+  if (!frame || typeof frame !== 'object') return null
+  const element = frame as {
+    contentDocument?: Document | null
+    contentWindow?: { document?: Document | null } | null
+  }
+  try {
+    if (element.contentDocument) return element.contentDocument
+  }
+  catch {
+    // Fall through to contentWindow.document.
+  }
+  try {
+    return element.contentWindow?.document ?? null
+  }
+  catch {
+    return null
+  }
+}
+
+/**
+ * Candidate documents that may hold the live selection, in priority order.
+ * In Zotero 10 the popup lives in the outer reader UI document while PDF text
+ * and its DOM Selection live in the nested PDF viewer iframe.
+ */
+function selectionCandidates(popupDoc: Document): ViewCandidate[] {
+  const candidates: ViewCandidate[] = []
+  const seen = new Set<Document>()
+  const add = (doc: Document | null | undefined, frame: Element | null): void => {
+    if (!doc || seen.has(doc)) return
+    seen.add(doc)
+    candidates.push({ doc, frame })
+  }
+  const addFrame = (frame: Element | null | undefined): void => {
+    if (!frame) return
+    add(iframeDocument(frame), frame)
+  }
+
+  // The focused view is the one the user just selected in.
+  try {
+    const active = popupDoc.activeElement
+    if (isIframeElement(active)) addFrame(active)
+  }
+  catch {
+    // Inaccessible active element; keep probing.
+  }
+
+  // The native view container paired with the React view that hosts the popup.
+  try {
+    const popup = popupDoc.querySelector('.selection-popup')
+    const view = popup?.closest('.primary-view, .secondary-view') ?? null
+    if (view) {
+      const isPrimary = view.classList.contains('primary-view')
+      const container = popupDoc.querySelector(isPrimary ? '#primary-view' : '#secondary-view')
+      addFrame(container?.querySelector(':scope > iframe') ?? null)
+    }
+  }
+  catch {
+    // The generic iframe scan below still runs.
+  }
+
+  // Every nested view document (PDF viewer, EPUB sections, snapshots).
+  try {
+    for (const frame of Array.from(popupDoc.querySelectorAll('iframe'))) {
+      addFrame(frame)
+    }
+  }
+  catch {
+    // Inaccessible document tree.
+  }
+
+  // Embedded content rendered directly in the popup document.
+  add(popupDoc, null)
+  return candidates
+}
+
+function nonCollapsedSelection(doc: Document): Selection | null {
   let selection: Selection | null
   try {
     selection = doc.getSelection()
@@ -163,71 +259,94 @@ function captureSelection(doc: Document): CapturedSelection | null {
     return null
   }
   if (!selection) return null
-
-  let rangeCount = 0
   try {
-    rangeCount = selection.rangeCount
+    return selection.rangeCount > 0 && !selection.isCollapsed ? selection : null
   }
   catch {
     return null
   }
-  if (!(rangeCount > 0)) return null
+}
 
-  let collapsed = false
+/** Range rects are viewport-relative; child-view rects need the iframe offset. */
+function translateRect(rect: Rect, dx: number, dy: number): Rect {
+  if (!Number.isFinite(dx) || !Number.isFinite(dy) || (dx === 0 && dy === 0)) return rect
+  return {
+    left: rect.left + dx,
+    top: rect.top + dy,
+    right: rect.right + dx,
+    bottom: rect.bottom + dy,
+    width: rect.width,
+    height: rect.height,
+  }
+}
+
+function frameOffset(frame: Element | null): { dx: number; dy: number } {
+  if (!frame) return { dx: 0, dy: 0 }
   try {
-    collapsed = selection.isCollapsed
+    const rect = frame.getBoundingClientRect()
+    return {
+      dx: finiteNumber(rect?.left) ?? 0,
+      dy: finiteNumber(rect?.top) ?? 0,
+    }
   }
   catch {
-    collapsed = false
+    return { dx: 0, dy: 0 }
   }
-  if (collapsed) return null
+}
 
-  let liveRange: Range
-  try {
-    liveRange = selection.getRangeAt(0)
-  }
-  catch {
-    return null
-  }
-  try {
-    if (liveRange.collapsed) return null
-  }
-  catch {
-    // A malformed range is handled by the context extractor as a soft failure.
-  }
+function captureSelection(popupDoc: Document): CapturedSelection | null {
+  for (const candidate of selectionCandidates(popupDoc)) {
+    const selection = nonCollapsedSelection(candidate.doc)
+    if (!selection) continue
 
-  // Read client rects from the live range before cloning: geometry is only
-  // reliable during the popup event, and cloneRange() is not guaranteed to
-  // carry the same geometry in every embedding.
-  const rect = rangeRect(liveRange)
-
-  let range: Range
-  try {
-    range = liveRange.cloneRange()
-  }
-  catch {
-    return null
-  }
-
-  let text = ''
-  try {
-    text = typeof selection.toString === 'function' ? selection.toString() : ''
-  }
-  catch {
-    text = ''
-  }
-  if (!text) {
+    let liveRange: Range
     try {
-      text = range.toString()
+      liveRange = selection.getRangeAt(0)
     }
     catch {
-      text = ''
+      continue
+    }
+
+    // Read client rects from the live range before cloning: geometry is only
+    // reliable during the popup event, and cloneRange() is not guaranteed to
+    // carry the same geometry in every embedding.
+    let rect = rangeRect(liveRange)
+
+    let range: Range
+    try {
+      range = liveRange.cloneRange()
+    }
+    catch {
+      continue
+    }
+
+    if (rect) {
+      const { dx, dy } = frameOffset(candidate.frame)
+      rect = translateRect(rect, dx, dy)
+    }
+    return { doc: candidate.doc, range, ...(rect ? { rect } : {}) }
+  }
+  return null
+}
+
+/** Fallback anchor when no DOM Selection is available but the popup is laid out. */
+function selectionPopupRect(doc: Document): Rect | undefined {
+  try {
+    const popup = doc.querySelector('.selection-popup')
+    if (!popup) return undefined
+    const rect = popup.getBoundingClientRect()
+    if (!(rect.width > 0) || !(rect.height > 0)) return undefined
+    return {
+      left: rect.left,
+      top: rect.top,
+      right: rect.right,
+      bottom: rect.bottom,
+      width: rect.width,
+      height: rect.height,
     }
   }
-  return {
-    range,
-    text: typeof text === 'string' ? text : '',
-    ...(rect ? { rect } : {}),
+  catch {
+    return undefined
   }
 }
 
@@ -642,8 +761,9 @@ export function createReaderIntegration(deps: ReaderIntegrationDeps): ReaderInte
     closeCard('scroll')
   }
 
-  function ensureDocListeners(doc: Document): void {
+  function ensureDocListeners(doc: Document, options: { click?: boolean } = {}): void {
     if (docCleanups.has(doc)) return
+    const clickDelegation = options.click !== false
     const view = doc.defaultView
 
     const onClick = (event: Event): void => handleClick(doc, event)
@@ -660,7 +780,7 @@ export function createReaderIntegration(deps: ReaderIntegrationDeps): ReaderInte
     const onVisibilityChange = (): void => closeCard('visibility-change')
 
     const cleanup = (): void => {
-      doc.removeEventListener('click', onClick, true)
+      if (clickDelegation) doc.removeEventListener('click', onClick, true)
       doc.removeEventListener('pointerdown', onPointerDown, true)
       doc.removeEventListener('keydown', onKeyDown, true)
       doc.removeEventListener('scroll', onScroll, true)
@@ -673,7 +793,7 @@ export function createReaderIntegration(deps: ReaderIntegrationDeps): ReaderInte
     }
 
     try {
-      doc.addEventListener('click', onClick, true)
+      if (clickDelegation) doc.addEventListener('click', onClick, true)
       doc.addEventListener('pointerdown', onPointerDown, true)
       doc.addEventListener('keydown', onKeyDown, true)
       doc.addEventListener('scroll', onScroll, true)
@@ -725,8 +845,9 @@ export function createReaderIntegration(deps: ReaderIntegrationDeps): ReaderInte
     if (classification.kind !== 'word') return { sentence: null }
     const word = classification.word ?? classification.text
     if (!word) return { sentence: null }
+    if (!record.selectionDoc || !record.range) return { sentence: null }
     try {
-      const extracted = contextExtractor.extract(record.doc, record.range, word)
+      const extracted = contextExtractor.extract(record.selectionDoc, record.range, word)
       return isWordContext(extracted) ? extracted : { sentence: null }
     }
     catch {
@@ -783,12 +904,16 @@ export function createReaderIntegration(deps: ReaderIntegrationDeps): ReaderInte
 
       const wordContext = buildWordContext(record, classification)
 
+      // A Range from a child view document cannot be measured against the
+      // popup document; its translated rect is used instead.
+      const sameDocument = record.selectionDoc === record.doc
+      const range = sameDocument ? record.range ?? undefined : undefined
       let anchor: Rect | null = null
       try {
         anchor = positioning.resolveAnchor({
           doc: record.doc,
           selection: record.selection,
-          range: record.range,
+          range,
         }) ?? null
       }
       catch {
@@ -805,7 +930,7 @@ export function createReaderIntegration(deps: ReaderIntegrationDeps): ReaderInte
         aiConfigured,
         aiKey,
         doc: record.doc,
-        range: record.range,
+        range,
         reader: record.reader,
         anchor,
       }
@@ -846,11 +971,11 @@ export function createReaderIntegration(deps: ReaderIntegrationDeps): ReaderInte
       return
     }
 
+    // The annotation text is the authoritative selection text. Reading it does
+    // not require the live DOM Selection, which lives in a nested view iframe
+    // for PDF/EPUB.
     const captured = captureSelection(doc)
-
-    // Preserve the live selection text; the annotation text is the fallback
-    // when a reader build cannot stringify the selection.
-    const text = captured && captured.text.trim() ? captured.text : annotationText
+    const text = annotationText
     const trimmed = text.trim()
     if (!trimmed) return
 
@@ -858,7 +983,9 @@ export function createReaderIntegration(deps: ReaderIntegrationDeps): ReaderInte
       ? annotation.pageLabel
       : undefined
     const position = annotation?.position
-    const rect = captured?.rect ?? normalizeRect(rawParams?.rect)
+    const rect = captured?.rect
+      ?? selectionPopupRect(doc)
+      ?? normalizeRect(rawParams?.rect)
     const anchorPoint = normalizeAnchorPoint(rawParams?.anchorPoint)
     const identity = makeIdentity(text, position, pageLabel)
 
@@ -885,10 +1012,6 @@ export function createReaderIntegration(deps: ReaderIntegrationDeps): ReaderInte
       debug('reader.popup-skipped', { reason: 'untranslatable' })
       return
     }
-    if (!captured) {
-      debug('reader.popup-skipped', { reason: 'no-selection' })
-      return
-    }
 
     const selectionInput: SelectionInput = {
       text,
@@ -901,6 +1024,11 @@ export function createReaderIntegration(deps: ReaderIntegrationDeps): ReaderInte
     }
 
     ensureDocListeners(doc)
+    // PDF/EPUB content lives in a child view document; listen there for close
+    // gestures, but keep button click delegation on the popup document.
+    if (captured && captured.doc !== doc) {
+      ensureDocListeners(captured.doc, { click: false })
+    }
 
     const label = translateButtonLabel()
     const token = createToken('ztr')
@@ -918,7 +1046,8 @@ export function createReaderIntegration(deps: ReaderIntegrationDeps): ReaderInte
       doc,
       reader: event.reader,
       selection: selectionInput,
-      range: captured.range,
+      range: captured?.range ?? null,
+      selectionDoc: captured?.doc ?? null,
       identity,
       button,
       generation,

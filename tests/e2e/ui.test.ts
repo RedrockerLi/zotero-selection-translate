@@ -109,6 +109,18 @@ describe('card interaction', () => {
     await until(() => card(scrolled.doc) === null, 'scroll close')
   })
 
+  it('closes when the nested PDF viewer document scrolls', async () => {
+    const created = await createHost()
+    host = created.host
+    dataDir = created.dataDir
+
+    const scenario = openSentenceCard(host)
+    await until(() => card(scenario.doc) !== null, 'card')
+    assert.ok(scenario.viewer)
+    scroll(scenario.viewer!.doc.body)
+    await until(() => card(scenario.doc) === null, 'viewer scroll close')
+  })
+
   it('does not close when the card itself scrolls', async () => {
     const created = await createHost()
     host = created.host

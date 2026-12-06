@@ -26,24 +26,34 @@ import { createReaderIntegration } from '../../../src/units/reader'
 import type { ReaderIntegrationDeps } from '../../../src/units/reader'
 import { createFakeLocalizer } from '../../helpers/fake-localizer'
 import {
+  createNestedReaderFixture,
   createPopupAppend,
   createReaderDoc,
   type PopupAppend,
   type ReaderFixture,
+  type ViewerFixture,
   rect,
   standardReaderHtml,
+  standardReaderPopupHtml,
+  standardViewerHtml,
+  stubFrameRect,
   stubRangeRects,
   selectText,
 } from '../../helpers/reader-dom'
 
 export {
+  createNestedReaderFixture,
   createPopupAppend,
   createReaderDoc,
   rect,
   selectText,
   standardReaderHtml,
+  standardReaderPopupHtml,
+  standardViewerHtml,
+  stubFrameRect,
   stubRangeRects,
 } from '../../helpers/reader-dom'
+export type { ReaderFixture, ViewerFixture } from '../../helpers/reader-dom'
 
 const TRANSLATABLE = /[\p{L}\p{N}]/u
 const WORD = /^[A-Za-z]+(?:['-][A-Za-z]+)*$/
@@ -388,7 +398,12 @@ export interface PopupOptions {
 
 export interface Harness {
   fixture: ReaderFixture
+  /** Outer reader UI document hosting the popup, button, and card. */
   doc: Document
+  /** Nested viewer document holding the text layer, when the fixture models one. */
+  viewer: ViewerFixture | null
+  /** Document that owns the live selection (viewer doc, or popup doc in same-doc mode). */
+  selectionDoc: Document
   append: PopupAppend
   integration: ReturnType<typeof createReaderIntegration>
   analyzer: FakeSelectionAnalyzer
@@ -438,6 +453,9 @@ export function makePopupEvent(
 export interface HarnessOptions {
   cloneNodes?: boolean
   html?: string
+  viewerHtml?: string
+  /** Model content rendered directly in the popup document (snapshot-like). */
+  sameDoc?: boolean
   anchor?: Rect | null
   settings?: Partial<SettingsSnapshot>
   aiKey?: string | null
@@ -447,7 +465,15 @@ export interface HarnessOptions {
 }
 
 export function createHarness(options: HarnessOptions = {}): Harness {
-  const fixture = createReaderDoc(options.html ?? standardReaderHtml())
+  const sameDoc = options.sameDoc === true
+  const fixture = sameDoc
+    ? createReaderDoc(options.html ?? standardReaderHtml())
+    : createReaderDoc(
+        options.html ?? standardReaderPopupHtml(),
+        options.viewerHtml ?? standardViewerHtml(),
+      )
+  if (!sameDoc && !fixture.viewer) throw new Error('nested viewer fixture is unavailable')
+  const selectionDoc = fixture.viewer?.doc ?? fixture.doc
   const append = createPopupAppend(fixture.doc, { cloneNodes: options.cloneNodes })
   const analyzer = createFakeSelectionAnalyzer()
   const context = createFakeContextExtractor()
@@ -482,6 +508,8 @@ export function createHarness(options: HarnessOptions = {}): Harness {
   const harness: Harness = {
     fixture,
     doc: fixture.doc,
+    viewer: fixture.viewer,
+    selectionDoc,
     append,
     integration,
     analyzer,
@@ -496,7 +524,7 @@ export function createHarness(options: HarnessOptions = {}): Harness {
     deltas: {
       render(renderOptions: PopupOptions = {}): RenderResult {
         const needle = renderOptions.needle ?? renderOptions.text ?? 'went'
-        const range = selectText(harness.doc, needle)
+        const range = selectText(harness.selectionDoc, needle)
         if (renderOptions.rects) stubRangeRects(range, renderOptions.rects)
         const event = makePopupEvent(harness.doc, harness.append, renderOptions)
         harness.integration.handleRenderTextSelectionPopup(event)
