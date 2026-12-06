@@ -23,6 +23,7 @@ describe('plugin host', () => {
         .ZoteroSelectionTranslate as Record<string, unknown> | undefined
       expect(api?.version).toBe('0.1.0')
       expect(typeof api?.testConnection).toBe('function')
+      expect(typeof api?.testDictionaryConnection).toBe('function')
     }
     finally {
       await host.shutdown()

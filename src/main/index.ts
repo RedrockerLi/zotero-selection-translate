@@ -45,7 +45,10 @@ import {
 } from './adapters'
 import { registerPreferencePane } from './preferences-pane'
 import { createPluginPublicApi } from './public-api'
-import { createTestConnection } from './test-connection'
+import {
+  createDictionaryTestConnection,
+  createTestConnection,
+} from './test-connection'
 
 interface StartupParams {
   id: string
@@ -192,12 +195,14 @@ async function buildRuntime(params: StartupParams): Promise<Runtime> {
   })
 
   const testConnection = createTestConnection({ ai, prompt, credentials, logger })
+  const testDictionaryConnection = createDictionaryTestConnection({ dictionary, logger })
   const publicApi: PluginPublicApi = createPluginPublicApi({
     version: params.version,
     settings,
     credentials,
     cache,
     testConnection,
+    testDictionaryConnection,
     facade,
     localizer,
   })

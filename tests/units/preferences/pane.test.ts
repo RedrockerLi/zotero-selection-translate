@@ -520,7 +520,7 @@ describe('test connection', () => {
       'CURRENT TEXT {{selection}} {{context}} {{target_language}}'
     ;(byId<HTMLInputElement>(document, 'prefs-api-key')).value = 'sk-unsaved-9999'
 
-    click(window, byId(document, 'prefs-test-connection'))
+    click(window, byId(document, 'prefs-test-ai'))
     await flushAsync()
 
     expect(api.calls.testConnection).toHaveLength(1)
@@ -539,7 +539,7 @@ describe('test connection', () => {
     )
     expect(input.apiKey).toBe('sk-unsaved-9999')
 
-    expect(textOf(document, 'ztr-test-status')).toContain('42')
+    expect(textOf(document, 'ztr-test-ai-status')).toContain('42')
     expect(api.calls.saveAiConnection).toHaveLength(0)
     expect(api.calls.saveDictionaryPrompt).toHaveLength(0)
     expect(api.calls.savePlainPrompt).toHaveLength(0)
@@ -559,15 +559,15 @@ describe('test connection', () => {
     api.setTestConnectionResult(() => pending)
     const pane = await open({ api })
     const { document, window } = pane
-    const button = byId(document, 'prefs-test-connection')
+    const button = byId(document, 'prefs-test-ai')
 
     click(window, button)
     expect(button.hasAttribute('disabled')).toBe(true)
-    expect(textOf(document, 'ztr-test-status')).toBe('正在测试连接…')
+    expect(textOf(document, 'ztr-test-ai-status')).toBe('正在测试连接…')
 
     resolveResult({ ok: true, elapsedMs: 87 })
     await flushAsync()
-    expect(textOf(document, 'ztr-test-status')).toContain('87')
+    expect(textOf(document, 'ztr-test-ai-status')).toContain('87')
     expect(button.hasAttribute('disabled')).toBe(false)
   })
 
@@ -584,11 +584,11 @@ describe('test connection', () => {
       },
     })
     const pane = await open({ api })
-    click(pane.window, byId(pane.document, 'prefs-test-connection'))
+    click(pane.window, byId(pane.document, 'prefs-test-ai'))
     await flushAsync()
 
     expect(api.calls.testConnection).toHaveLength(1)
-    expect(textOf(pane.document, 'ztr-test-status')).toBe(
+    expect(textOf(pane.document, 'ztr-test-ai-status')).toBe(
       '连接失败：请完整填写协议、Base URL、模型和 API Key',
     )
     expect(api.calls.saveAiConnection).toHaveLength(0)
@@ -600,19 +600,157 @@ describe('test connection', () => {
     const { document, window, api } = pane
 
     ;(byId<HTMLInputElement>(document, 'prefs-base-url')).value = ''
-    click(window, byId(document, 'prefs-test-connection'))
+    click(window, byId(document, 'prefs-test-ai'))
     await flushAsync()
 
     expect(api.calls.testConnection).toHaveLength(0)
-    expect(textOf(document, 'ztr-test-status')).toContain('请先填写有效的 AI 配置')
+    expect(textOf(document, 'ztr-test-ai-status')).toContain('请先填写有效的 AI 配置')
     expect(isVisible(byId(document, 'ztr-error-base-url'))).toBe(true)
 
     ;(byId<HTMLInputElement>(document, 'prefs-base-url')).value =
       'https://api.example.com/v1?bad=1'
-    click(window, byId(document, 'prefs-test-connection'))
+    click(window, byId(document, 'prefs-test-ai'))
     await flushAsync()
     expect(api.calls.testConnection).toHaveLength(0)
     expect(textOf(document, 'ztr-error-base-url')).toContain('查询')
+  })
+})
+
+describe('dictionary connection test', () => {
+  it('uses the unsaved MW key without saving it or validating the AI form', async () => {
+    const pane = await open()
+    const { document, window, api } = pane
+
+    // Dictionary test must not depend on a complete AI configuration.
+    ;(byId<HTMLInputElement>(document, 'prefs-base-url')).value = ''
+    ;(byId<HTMLInputElement>(document, 'prefs-model')).value = ''
+    ;(byId<HTMLInputElement>(document, 'prefs-mw-key')).value = '  mw-unsaved-1234  '
+
+    click(window, byId(document, 'prefs-test-dictionary'))
+    await flushAsync()
+
+    expect(api.calls.testDictionaryConnection).toEqual([
+      { apiKey: 'mw-unsaved-1234' },
+    ])
+    expect(textOf(document, 'ztr-test-dictionary-status')).toContain('42')
+    expect(api.calls.saveAiConnection).toHaveLength(0)
+    expect(api.calls.credentialSet).toHaveLength(0)
+    expect((byId<HTMLInputElement>(document, 'prefs-mw-key')).value).toBe(
+      '  mw-unsaved-1234  ',
+    )
+  })
+
+  it('leaves key resolution to the service when the input is empty', async () => {
+    const pane = await open()
+    click(pane.window, byId(pane.document, 'prefs-test-dictionary'))
+    await flushAsync()
+
+    expect(pane.api.calls.testDictionaryConnection).toEqual([{}])
+  })
+
+  it('shows the connecting state and success elapsed time', async () => {
+    const api = createFakeApi()
+    let resolveResult!: (result: TestConnectionResult) => void
+    const pending = new Promise<TestConnectionResult>(resolve => {
+      resolveResult = resolve
+    })
+    api.setTestDictionaryConnectionResult(() => pending)
+    const pane = await open({ api })
+    const { document, window } = pane
+    const button = byId(document, 'prefs-test-dictionary')
+
+    click(window, button)
+    expect(button.hasAttribute('disabled')).toBe(true)
+    expect(textOf(document, 'ztr-test-dictionary-status')).toBe('正在测试连接…')
+
+    resolveResult({ ok: true, elapsedMs: 64 })
+    await flushAsync()
+    expect(textOf(document, 'ztr-test-dictionary-status')).toContain('64')
+    expect(button.hasAttribute('disabled')).toBe(false)
+  })
+
+  it('shows a dictionary failure message', async () => {
+    const api = createFakeApi()
+    api.setTestDictionaryConnectionResult({
+      ok: false,
+      error: {
+        stage: 'dictionary',
+        code: 'dictionary-auth',
+        retryable: true,
+        retryScope: 'none',
+        messageKey: 'note-dictionary-auth',
+      },
+    })
+    const pane = await open({ api })
+    click(pane.window, byId(pane.document, 'prefs-test-dictionary'))
+    await flushAsync()
+
+    expect(pane.api.calls.testDictionaryConnection).toHaveLength(1)
+    expect(textOf(pane.document, 'ztr-test-dictionary-status')).toBe(
+      '连接失败：词典鉴权失败',
+    )
+  })
+
+  it('rejects an oversized MW key without calling the API', async () => {
+    const pane = await open()
+    const { document, window, api } = pane
+    ;(byId<HTMLInputElement>(document, 'prefs-mw-key')).value = 'k'.repeat(4097)
+
+    click(window, byId(document, 'prefs-test-dictionary'))
+    await flushAsync()
+
+    expect(api.calls.testDictionaryConnection).toHaveLength(0)
+    expect(textOf(document, 'ztr-error-mw-key')).toContain('4096')
+    expect(textOf(document, 'ztr-test-dictionary-status')).toContain('连接失败')
+  })
+
+  it('shows an unknown error when the API rejects', async () => {
+    const api = createFakeApi()
+    api.setTestDictionaryConnectionResult(async () => {
+      throw new Error('boom')
+    })
+    const pane = await open({ api })
+    click(pane.window, byId(pane.document, 'prefs-test-dictionary'))
+    await flushAsync()
+
+    expect(textOf(pane.document, 'ztr-test-dictionary-status')).toBe(
+      '连接失败：发生未知错误，请重试',
+    )
+  })
+
+  it('runs the AI and dictionary tests independently', async () => {
+    const api = createFakeApi()
+    let resolveAi!: (result: TestConnectionResult) => void
+    let resolveDictionary!: (result: TestConnectionResult) => void
+    api.setTestConnectionResult(() => new Promise(resolve => {
+      resolveAi = resolve
+    }))
+    api.setTestDictionaryConnectionResult(() => new Promise(resolve => {
+      resolveDictionary = resolve
+    }))
+    const pane = await open({ api })
+    const { document, window } = pane
+    const aiButton = byId(document, 'prefs-test-ai')
+    const dictionaryButton = byId(document, 'prefs-test-dictionary')
+
+    click(window, aiButton)
+    click(window, dictionaryButton)
+    expect(aiButton.hasAttribute('disabled')).toBe(true)
+    expect(dictionaryButton.hasAttribute('disabled')).toBe(true)
+    expect(textOf(document, 'ztr-test-ai-status')).toBe('正在测试连接…')
+    expect(textOf(document, 'ztr-test-dictionary-status')).toBe('正在测试连接…')
+
+    resolveAi({ ok: true, elapsedMs: 11 })
+    await flushAsync()
+    expect(textOf(document, 'ztr-test-ai-status')).toContain('11')
+    expect(dictionaryButton.hasAttribute('disabled')).toBe(true)
+    expect(textOf(document, 'ztr-test-dictionary-status')).toBe('正在测试连接…')
+
+    resolveDictionary({ ok: true, elapsedMs: 22 })
+    await flushAsync()
+    expect(textOf(document, 'ztr-test-dictionary-status')).toContain('22')
+    expect(aiButton.hasAttribute('disabled')).toBe(false)
+    expect(dictionaryButton.hasAttribute('disabled')).toBe(false)
   })
 })
 

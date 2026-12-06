@@ -3,6 +3,8 @@ import { createError, isPluginError } from '../foundation/errors'
 import type {
   AiClient,
   CredentialsService,
+  DictionaryService,
+  DictionaryTestConnectionInput,
   PromptEngine,
   TestConnectionInput,
   TestConnectionResult,
@@ -59,6 +61,36 @@ export function createTestConnection(deps: {
         ok: false,
         error: createError({
           stage: 'ai',
+          code: 'unknown',
+          messageKey: 'error-unknown',
+        }).app,
+      }
+    }
+  }
+}
+
+/**
+ * Probes the Merriam-Webster endpoint with the current or saved MW key. The
+ * dictionary service owns key resolution and the network request; this layer
+ * only converts its PluginError into the shared settings result shape.
+ */
+export function createDictionaryTestConnection(deps: {
+  dictionary: DictionaryService
+  logger?: Logger
+}): (input: DictionaryTestConnectionInput) => Promise<TestConnectionResult> {
+  return async (input: DictionaryTestConnectionInput): Promise<TestConnectionResult> => {
+    try {
+      const result = await deps.dictionary.testConnection(input)
+      deps.logger?.debug('dictionary-test-connection-result', { ok: true })
+      return { ok: true, elapsedMs: result.elapsedMs }
+    }
+    catch (error) {
+      deps.logger?.debug('dictionary-test-connection-failed', {})
+      if (isPluginError(error)) return { ok: false, error: error.app }
+      return {
+        ok: false,
+        error: createError({
+          stage: 'dictionary',
           code: 'unknown',
           messageKey: 'error-unknown',
         }).app,

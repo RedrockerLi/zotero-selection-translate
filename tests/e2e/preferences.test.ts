@@ -18,6 +18,7 @@ async function until(predicate: () => boolean, label: string): Promise<void> {
 interface ApiCalls {
   saveAiConnection: number
   testConnection: number
+  testDictionaryConnection: number
   clearAll: number
 }
 
@@ -32,10 +33,26 @@ describe('built preferences pane', () => {
     const doc = win.document
 
     assert.equal(doc.querySelectorAll('groupbox').length, 6)
+    assert.deepEqual(
+      Array.from(doc.querySelectorAll('groupbox')).map(box => box.getAttribute('id')),
+      [
+        'ztr-section-ai',
+        'ztr-section-dictionary',
+        'ztr-section-language',
+        'ztr-section-prompts',
+        'ztr-section-cache',
+        'ztr-section-about',
+      ],
+    )
     assert.ok(doc.querySelector('#ztr-prefs-root'))
     assert.match(xhtml, /<html:link rel="localization" href="zotero-selection-translate\.ftl"/)
 
-    const calls: ApiCalls = { saveAiConnection: 0, testConnection: 0, clearAll: 0 }
+    const calls: ApiCalls = {
+      saveAiConnection: 0,
+      testConnection: 0,
+      testDictionaryConnection: 0,
+      clearAll: 0,
+    }
     const snapshot = {
       targetLanguage: 'zh-Hans',
       ai: {
@@ -82,6 +99,10 @@ describe('built preferences pane', () => {
         calls.testConnection += 1
         return { ok: true, elapsedMs: 42 }
       },
+      testDictionaryConnection: async () => {
+        calls.testDictionaryConnection += 1
+        return { ok: true, elapsedMs: 7 }
+      },
       t: (key: string) => key,
       languageName: (code: string) => code,
     }
@@ -113,12 +134,27 @@ describe('built preferences pane', () => {
     await new Promise(resolve => setTimeout(resolve, 20))
     assert.equal(calls.saveAiConnection, 1)
 
-    const testButton = doc.querySelector('#prefs-test-connection') as HTMLButtonElement
-    testButton.dispatchEvent(new win.MouseEvent('click', { bubbles: true }))
-    await until(() => calls.testConnection === 1, 'test connection')
+    const aiTestButton = doc.querySelector('#prefs-test-ai') as HTMLButtonElement
+    aiTestButton.dispatchEvent(new win.MouseEvent('click', { bubbles: true }))
+    await until(() => calls.testConnection === 1, 'AI test connection')
     await until(
-      () => (doc.querySelector('#ztr-test-status')?.textContent ?? '').includes('prefs-test-success'),
-      'test success status',
+      () => (doc.querySelector('#ztr-test-ai-status')?.textContent ?? '')
+        .includes('prefs-test-success'),
+      'AI test success status',
+    )
+
+    const dictionaryTestButton = doc.querySelector(
+      '#prefs-test-dictionary',
+    ) as HTMLButtonElement
+    dictionaryTestButton.dispatchEvent(new win.MouseEvent('click', { bubbles: true }))
+    await until(
+      () => calls.testDictionaryConnection === 1,
+      'dictionary test connection',
+    )
+    await until(
+      () => (doc.querySelector('#ztr-test-dictionary-status')?.textContent ?? '')
+        .includes('prefs-test-success'),
+      'dictionary test success status',
     )
 
     const clearButton = doc.querySelector('#prefs-cache-clear') as HTMLButtonElement

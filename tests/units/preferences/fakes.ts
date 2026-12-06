@@ -9,6 +9,7 @@ import {
   DEFAULT_DICTIONARY_PROMPT,
 } from '../../../src/foundation/defaults'
 import type {
+  DictionaryTestConnectionInput,
   PluginPublicApi,
   TestConnectionInput,
   TestConnectionResult,
@@ -76,6 +77,7 @@ export interface FakeCalls {
   cacheStats: number
   cacheClearAll: number
   testConnection: TestConnectionInput[]
+  testDictionaryConnection: DictionaryTestConnectionInput[]
   openPreferences: number
 }
 
@@ -89,6 +91,10 @@ export interface FakePreferencesApi extends PluginPublicApi {
   setTestConnectionResult(
     result: TestConnectionResult
       | ((input: TestConnectionInput) => Promise<TestConnectionResult>),
+  ): void
+  setTestDictionaryConnectionResult(
+    result: TestConnectionResult
+      | ((input: DictionaryTestConnectionInput) => Promise<TestConnectionResult>),
   ): void
   setSaveAiErrors(errors: FieldError[] | null): void
   setSaveTargetErrors(errors: FieldError[] | null): void
@@ -109,6 +115,7 @@ export interface FakeApiOptions {
   mwStatus?: CredentialStatus
   cacheStats?: CacheStats
   testResult?: TestConnectionResult
+  dictionaryTestResult?: TestConnectionResult
 }
 
 function copySnapshot(snapshot: SettingsSnapshot): SettingsSnapshot {
@@ -175,6 +182,9 @@ export function createFakeApi(options: FakeApiOptions = {}): FakePreferencesApi 
   let testResult: TestConnectionResult
     | ((input: TestConnectionInput) => Promise<TestConnectionResult>) =
     options.testResult ?? { ok: true, elapsedMs: 42 }
+  let dictionaryTestResult: TestConnectionResult
+    | ((input: DictionaryTestConnectionInput) => Promise<TestConnectionResult>) =
+    options.dictionaryTestResult ?? { ok: true, elapsedMs: 42 }
   let saveAiErrors: FieldError[] | null = null
   let saveTargetErrors: FieldError[] | null = null
   let saveDictionaryPromptErrors: FieldError[] | null = null
@@ -199,6 +209,7 @@ export function createFakeApi(options: FakeApiOptions = {}): FakePreferencesApi 
     cacheStats: 0,
     cacheClearAll: 0,
     testConnection: [],
+    testDictionaryConnection: [],
     openPreferences: 0,
   }
 
@@ -334,6 +345,17 @@ export function createFakeApi(options: FakeApiOptions = {}): FakePreferencesApi 
       if (typeof testResult === 'function') return testResult(input)
       return testResult
     },
+    testDictionaryConnection: async (
+      input: DictionaryTestConnectionInput,
+    ): Promise<TestConnectionResult> => {
+      calls.testDictionaryConnection.push({
+        ...(input.apiKey !== undefined ? { apiKey: input.apiKey } : {}),
+      })
+      if (typeof dictionaryTestResult === 'function') {
+        return dictionaryTestResult(input)
+      }
+      return dictionaryTestResult
+    },
     openPreferences: () => {
       calls.openPreferences += 1
     },
@@ -359,6 +381,9 @@ export function createFakeApi(options: FakeApiOptions = {}): FakePreferencesApi 
     },
     setTestConnectionResult: result => {
       testResult = result
+    },
+    setTestDictionaryConnectionResult: result => {
+      dictionaryTestResult = result
     },
     setSaveAiErrors: errors => {
       saveAiErrors = errors

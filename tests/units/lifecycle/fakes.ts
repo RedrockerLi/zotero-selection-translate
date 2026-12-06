@@ -146,6 +146,10 @@ export function createFakePublicApi(options: {
       ok: true,
       elapsedMs: 1,
     })),
+    testDictionaryConnection: vi.fn(async (): Promise<TestConnectionResult> => ({
+      ok: true,
+      elapsedMs: 1,
+    })),
     openPreferences: vi.fn(),
     t: localizer.t,
     languageName: localizer.languageName,

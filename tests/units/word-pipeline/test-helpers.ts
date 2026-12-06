@@ -153,6 +153,9 @@ function fakeDictionary(
       calls.push({ word, signal })
       return handler ? handler(word, signal) : Promise.resolve(makeDictionaryResult())
     },
+    async testConnection() {
+      return { elapsedMs: 1 }
+    },
   }
 }
 

@@ -58,7 +58,15 @@
     <html:span id="ztr-ai-save-status" class="ztr-status" role="status"
                aria-live="polite" hidden="hidden"></html:span>
 
-    <html:hr class="ztr-rule"/>
+    <hbox align="center" class="ztr-row">
+      <button id="prefs-test-ai" data-l10n-id="prefs-test-connection"></button>
+      <html:span id="ztr-test-ai-status" class="ztr-status" role="status" aria-live="polite"></html:span>
+    </hbox>
+  </groupbox>
+
+  <groupbox id="ztr-section-dictionary">
+    <label><html:h2 data-l10n-id="prefs-section-dictionary"></html:h2></label>
+
     <html:span class="ztr-hint" data-l10n-id="prefs-mw-key-hint"></html:span>
     <hbox align="center" class="ztr-row">
       <label control="prefs-mw-key" data-l10n-id="prefs-mw-key"></label>
@@ -72,6 +80,11 @@
     <html:span id="ztr-mw-key-status" class="ztr-status" role="status" aria-live="polite"></html:span>
     <html:span id="ztr-mw-key-warning" class="ztr-warning" role="status" hidden="hidden"></html:span>
     <html:span id="ztr-error-mw-key" class="ztr-field-error" role="alert" hidden="hidden"></html:span>
+
+    <hbox align="center" class="ztr-row">
+      <button id="prefs-test-dictionary" data-l10n-id="prefs-test-connection"></button>
+      <html:span id="ztr-test-dictionary-status" class="ztr-status" role="status" aria-live="polite"></html:span>
+    </hbox>
   </groupbox>
 
   <groupbox id="ztr-section-language">
@@ -147,14 +160,6 @@
     </hbox>
     <html:span id="ztr-cache-status" class="ztr-status" role="status"
                aria-live="polite" hidden="hidden"></html:span>
-  </groupbox>
-
-  <groupbox id="ztr-section-test">
-    <label><html:h2 data-l10n-id="prefs-test-connection"></html:h2></label>
-    <hbox align="center" class="ztr-row">
-      <button id="prefs-test-connection" data-l10n-id="prefs-test-connection"></button>
-      <html:span id="ztr-test-status" class="ztr-status" role="status" aria-live="polite"></html:span>
-    </hbox>
   </groupbox>
 
   <groupbox id="ztr-section-about">

@@ -1,10 +1,17 @@
-import { LIMITS, TIME } from '../../foundation/constants'
-import { cancelledError, isCancelled } from '../../foundation/errors'
+import { ERROR_CODES, LIMITS, TIME } from '../../foundation/constants'
+import {
+  cancelledError,
+  createError,
+  isCancelled,
+  isPluginError,
+  type PluginError,
+} from '../../foundation/errors'
 import type { L10nKey } from '../../foundation/l10n'
 import type {
   CacheService,
   CredentialsService,
   DictionaryService,
+  DictionaryTestConnectionInput,
   HttpTransport,
   MwTools,
 } from '../../foundation/interfaces'
@@ -33,6 +40,9 @@ export interface DictionaryServiceDeps {
 
 /** 成功但无词条的负结果缓存 24 小时；正结果以 ttl null 永久缓存。 */
 const NEGATIVE_LOOKUP_TTL_MS = 24 * 60 * 60 * 1000
+
+/** 连接测试固定查询词；只验证端点与 Key，不关心具体词义。 */
+const TEST_CONNECTION_WORD = 'hello'
 
 /** 命中无需注记；此键满足 DictionaryResult.messageKey 的必填约束并标记 MW 署名。 */
 const HIT_MESSAGE_KEY: L10nKey = 'card-attribution'
@@ -159,6 +169,15 @@ function failureResult(status: DictionaryFailure): DictionaryResult {
     source: 'none',
     messageKey: FAILURE_MESSAGE_KEYS[status],
   }
+}
+
+function testFailure(status: DictionaryFailure): PluginError {
+  return createError({
+    stage: 'dictionary',
+    code: `dictionary-${status}`,
+    messageKey: FAILURE_MESSAGE_KEYS[status],
+    retryable: true,
+  })
 }
 
 /**
@@ -367,5 +386,82 @@ export function createDictionaryService(deps: DictionaryServiceDeps): Dictionary
     return handleResponse(response, query, signal)
   }
 
-  return { lookup }
+  /**
+   * 用固定测试词直接探测 MW 端点与 Key，绕过缓存，也不写入缓存。
+   * 成功返回网络往返耗时；失败抛 PluginError，由组合层转换为测试结果。
+   */
+  async function testConnection(
+    input: DictionaryTestConnectionInput,
+  ): Promise<{ elapsedMs: number }> {
+    const supplied = typeof input.apiKey === 'string' ? input.apiKey.trim() : ''
+    const key = supplied !== '' ? supplied : await readMwKey()
+    if (!key) {
+      throw createError({
+        stage: 'settings',
+        code: ERROR_CODES.settingsIncomplete,
+        messageKey: 'note-dictionary-no-key',
+      })
+    }
+
+    const gate = createTimeoutGate(createAbortController().signal, clock)
+    const startedAt = clock.now()
+    try {
+      let response: DictionaryHttpResponse
+      try {
+        response = await deps.http.request({
+          method: 'GET',
+          url: buildLookupUrl(TEST_CONNECTION_WORD, key),
+          timeoutMs: TIME.dictionaryTimeoutMs,
+          maxResponseBytes: LIMITS.maxResponseBytes,
+          responseType: 'arraybuffer',
+          signal: gate.signal,
+        })
+      }
+      catch (error) {
+        if (gate.timedOut() || clock.now() - startedAt >= TIME.dictionaryTimeoutMs) {
+          throw testFailure('timeout')
+        }
+        if (isTimeoutFailure(error)) throw testFailure('timeout')
+        if (isResponseTooLarge(error)) throw testFailure('invalid-response')
+        if (isPluginError(error)) {
+          if (error.app.code === ERROR_CODES.aiAuth) throw testFailure('auth')
+          if (error.app.code === ERROR_CODES.aiRateLimit) throw testFailure('rate-limit')
+          throw testFailure('network')
+        }
+        const httpStatus = errorStatus(error)
+        if (httpStatus !== undefined) {
+          const failure = classifyHttpStatus(httpStatus)
+          if (failure) throw testFailure(failure)
+        }
+        throw testFailure('network')
+      }
+
+      if (gate.timedOut() || clock.now() - startedAt >= TIME.dictionaryTimeoutMs) {
+        throw testFailure('timeout')
+      }
+
+      const statusFailure = classifyHttpStatus(response.status)
+      if (statusFailure) throw testFailure(statusFailure)
+
+      const bytes = response.bytes
+      if (bytes instanceof Uint8Array && bytes.byteLength > LIMITS.maxResponseBytes) {
+        throw testFailure('invalid-response')
+      }
+      const text = responseText(response)
+      if (text === null) throw testFailure('invalid-response')
+      if (!(bytes instanceof Uint8Array) && utf8Bytes(text) > LIMITS.maxResponseBytes) {
+        throw testFailure('invalid-response')
+      }
+      if (parseDictionaryPayload(text).kind === 'invalid') {
+        throw testFailure('invalid-response')
+      }
+
+      return { elapsedMs: Math.max(0, clock.now() - startedAt) }
+    }
+    finally {
+      gate.dispose()
+    }
+  }
+
+  return { lookup, testConnection }
 }

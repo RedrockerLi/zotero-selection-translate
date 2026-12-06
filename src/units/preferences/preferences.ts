@@ -15,6 +15,7 @@ import type {
   CredentialsService,
   PluginPublicApi,
   SettingsService,
+  TestConnectionResult,
 } from '../../foundation/interfaces'
 import { isL10nKey, type L10nKey } from '../../foundation/l10n'
 import type {
@@ -189,6 +190,7 @@ function isPluginApi(value: unknown): value is PluginPublicApi {
     && typeof cache.stats === 'function'
     && typeof cache.clearAll === 'function'
     && typeof api.testConnection === 'function'
+    && typeof api.testDictionaryConnection === 'function'
     && typeof api.t === 'function'
     && typeof api.languageName === 'function'
 }
@@ -522,7 +524,8 @@ function createController(
   const listeners: ListenerRecord[] = []
   const activationClock = new WeakMap<EventTarget, { type: string; time: number }>()
   let destroyed = false
-  let testing = false
+  let testingAi = false
+  let testingDictionary = false
   let initialSnapshot: SettingsSnapshot | null = null
 
   const listen = (
@@ -600,8 +603,10 @@ function createController(
   const cacheRefreshButton = byId(doc, 'prefs-cache-refresh')
   const cacheClearButton = byId(doc, 'prefs-cache-clear')
 
-  const testButton = byId(doc, 'prefs-test-connection')
-  const testStatus = byId<HTMLElement>(doc, 'ztr-test-status')
+  const aiTestButton = byId(doc, 'prefs-test-ai')
+  const aiTestStatus = byId<HTMLElement>(doc, 'ztr-test-ai-status')
+  const dictionaryTestButton = byId(doc, 'prefs-test-dictionary')
+  const dictionaryTestStatus = byId<HTMLElement>(doc, 'ztr-test-dictionary-status')
 
   const dictionaryPromptRestore = byId(doc, 'prefs-restore-default-dictionary')
   const plainPromptRestore = byId(doc, 'prefs-restore-default-plain')
@@ -1006,9 +1011,31 @@ function createController(
     }
   }
 
-  const runTestConnection = async (): Promise<void> => {
-    if (testing) return
-    testing = true
+  const renderTestResult = (
+    element: Element | null,
+    result: TestConnectionResult | null,
+  ): void => {
+    if (result && result.ok) {
+      const elapsed = typeof result.elapsedMs === 'number'
+        && Number.isFinite(result.elapsedMs)
+        ? Math.max(0, Math.round(result.elapsedMs))
+        : 0
+      setStatus(
+        element,
+        translate(api, 'prefs-test-success', { elapsedMs: elapsed }),
+        'success',
+      )
+      return
+    }
+    const message = result && result.ok === false
+      ? translate(api, result.error.messageKey)
+      : translate(api, 'error-unknown')
+    setStatus(element, translate(api, 'prefs-test-failure', { message }), 'error')
+  }
+
+  const runAiTestConnection = async (): Promise<void> => {
+    if (testingAi) return
+    testingAi = true
     try {
       clearFieldErrors([
         PREFS_FIELD.protocol,
@@ -1016,12 +1043,12 @@ function createController(
         PREFS_FIELD.model,
         PREFS_FIELD.apiKey,
       ])
-      setStatus(testStatus, '')
+      setStatus(aiTestStatus, '')
 
       const validation = validateTestConnectionForm(readAiForm())
       if (!validation.ok) {
         showFieldErrors(validation.errors)
-        setStatus(testStatus, translate(api, 'prefs-error-test-incomplete'), 'error')
+        setStatus(aiTestStatus, translate(api, 'prefs-error-test-incomplete'), 'error')
         return
       }
       const keyValidation = validateApiKeyValue(
@@ -1031,55 +1058,77 @@ function createController(
       )
       if (!keyValidation.ok) {
         showFieldErrors(keyValidation.errors)
-        setStatus(testStatus, translate(api, 'prefs-error-test-incomplete'), 'error')
+        setStatus(aiTestStatus, translate(api, 'prefs-error-test-incomplete'), 'error')
         return
       }
 
-      setDisabled(testButton, true)
-      setStatus(testStatus, translate(api, 'prefs-test-connecting'), 'info')
+      setDisabled(aiTestButton, true)
+      setStatus(aiTestStatus, translate(api, 'prefs-test-connecting'), 'info')
       try {
         const input: { settings: SettingsSnapshot; apiKey?: string } = {
           settings: buildTestSnapshot(validation.value),
         }
         if (keyValidation.value !== '') input.apiKey = keyValidation.value
-        const result = await api.testConnection(input)
-        if (result && result.ok) {
-          const elapsed = typeof result.elapsedMs === 'number'
-            && Number.isFinite(result.elapsedMs)
-            ? Math.max(0, Math.round(result.elapsedMs))
-            : 0
-          setStatus(
-            testStatus,
-            translate(api, 'prefs-test-success', { elapsedMs: elapsed }),
-            'success',
-          )
-        }
-        else {
-          const message = result && result.ok === false
-            ? translate(api, result.error.messageKey)
-            : translate(api, 'error-unknown')
-          setStatus(
-            testStatus,
-            translate(api, 'prefs-test-failure', { message }),
-            'error',
-          )
-        }
+        renderTestResult(aiTestStatus, await api.testConnection(input))
       }
       catch {
-        setStatus(
-          testStatus,
-          translate(api, 'prefs-test-failure', {
-            message: translate(api, 'error-unknown'),
-          }),
-          'error',
-        )
+        renderTestResult(aiTestStatus, null)
       }
       finally {
-        setDisabled(testButton, false)
+        setDisabled(aiTestButton, false)
       }
     }
     finally {
-      testing = false
+      testingAi = false
+    }
+  }
+
+  const runDictionaryTestConnection = async (): Promise<void> => {
+    if (testingDictionary) return
+    testingDictionary = true
+    try {
+      clearFieldErrors([PREFS_FIELD.mwKey])
+      setStatus(dictionaryTestStatus, '')
+
+      const keyValidation = validateApiKeyValue(
+        mwKeyInput ? mwKeyInput.value : '',
+        false,
+        PREFS_FIELD.mwKey,
+      )
+      if (!keyValidation.ok) {
+        showFieldErrors(keyValidation.errors)
+        const first = keyValidation.errors[0]
+        setStatus(
+          dictionaryTestStatus,
+          translate(api, 'prefs-test-failure', {
+            message: first
+              ? translate(api, first.messageKey, errorParams(first))
+              : translate(api, 'error-unknown'),
+          }),
+          'error',
+        )
+        return
+      }
+
+      setDisabled(dictionaryTestButton, true)
+      setStatus(dictionaryTestStatus, translate(api, 'prefs-test-connecting'), 'info')
+      try {
+        const input: { apiKey?: string } = {}
+        if (keyValidation.value !== '') input.apiKey = keyValidation.value
+        renderTestResult(
+          dictionaryTestStatus,
+          await api.testDictionaryConnection(input),
+        )
+      }
+      catch {
+        renderTestResult(dictionaryTestStatus, null)
+      }
+      finally {
+        setDisabled(dictionaryTestButton, false)
+      }
+    }
+    finally {
+      testingDictionary = false
     }
   }
 
@@ -1152,8 +1201,11 @@ function createController(
     void clearCredential('mw', mwKeyInput, mwKeyStatus, mwKeyWarning, mwKeyError)
   })
 
-  listenButton(testButton, () => {
-    void runTestConnection()
+  listenButton(aiTestButton, () => {
+    void runAiTestConnection()
+  })
+  listenButton(dictionaryTestButton, () => {
+    void runDictionaryTestConnection()
   })
 
   listenButton(cacheRefreshButton, () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { DICTIONARY, LIMITS, TIME } from '../../../src/foundation/constants'
-import { isCancelled } from '../../../src/foundation/errors'
+import { DICTIONARY, ERROR_CODES, LIMITS, TIME } from '../../../src/foundation/constants'
+import { createError, isCancelled, isPluginError } from '../../../src/foundation/errors'
 import type { HttpTransport, MwTools } from '../../../src/foundation/interfaces'
 import type { Clock, Logger } from '../../../src/foundation/ports'
 import type { DictionaryLookup, RequestSpec } from '../../../src/foundation/types'
@@ -756,5 +756,281 @@ describe('dictionary service: privacy', () => {
     expect(serialized).not.toContain('ConfidentialWord')
     expect(serialized).not.toContain('confidentialword')
     expect(serialized).not.toContain('MWEntry')
+  })
+})
+
+describe('dictionary service: connection test', () => {
+  async function capture(promise: Promise<unknown>): Promise<unknown> {
+    try {
+      await promise
+      return null
+    }
+    catch (error) {
+      return error
+    }
+  }
+
+  function okTransport(
+    clock?: FakeClock,
+    assertSpec?: (spec: RequestSpec) => void,
+  ): HttpTransport {
+    return {
+      async request(spec) {
+        assertSpec?.(spec)
+        clock?.advance(25)
+        return {
+          status: 200,
+          headers: {},
+          bytes: new TextEncoder().encode(OK_BODY),
+        }
+      },
+      stream() {
+        throw new Error('stream is not used by the dictionary service')
+      },
+    }
+  }
+
+  it('probes MW with the unsaved key, bypasses the cache and returns elapsed time', async () => {
+    const clock = new FakeClock()
+    const normalize = vi.fn((query: string) => sampleLookup(query))
+    const { credentials, cache, mw, service } = setup({
+      clock,
+      normalize,
+      transport: okTransport(clock, spec => {
+        expect(spec.method).toBe('GET')
+        expect(spec.url).toBe(`${DICTIONARY.endpoint}/hello?key=unsaved-key`)
+        expect(spec.timeoutMs).toBe(TIME.dictionaryTimeoutMs)
+        expect(spec.maxResponseBytes).toBe(LIMITS.maxResponseBytes)
+        expect(spec.responseType).toBe('arraybuffer')
+      }),
+    })
+
+    const result = await service.testConnection({ apiKey: '  unsaved-key  ' })
+    expect(result).toEqual({ elapsedMs: 25 })
+    expect(credentials.getCalls).toHaveLength(0)
+    expect(cache.getLookupCalls).toHaveLength(0)
+    expect(cache.getStaleCalls).toHaveLength(0)
+    expect(cache.puts).toHaveLength(0)
+    expect(mw.normalize).toBe(normalize)
+    expect(normalize).not.toHaveBeenCalled()
+  })
+
+  it('falls back to the saved MW key when the input is empty', async () => {
+    const credentials = new FakeCredentials('  saved-key  ')
+    const specs: RequestSpec[] = []
+    const transport: HttpTransport = {
+      async request(spec) {
+        specs.push(spec)
+        return { status: 200, headers: {}, text: OK_BODY }
+      },
+      stream() {
+        throw new Error('unused')
+      },
+    }
+    const { service } = setup({ credentials, transport })
+    await service.testConnection({ apiKey: '   ' })
+    expect(credentials.getCalls).toEqual(['mw'])
+    expect(specs[0]?.url).toBe(`${DICTIONARY.endpoint}/hello?key=saved-key`)
+  })
+
+  it('treats spelling suggestions as a successful connection', async () => {
+    const { service } = setup({
+      routes: [{
+        matcher: 'dictionaryapi.com',
+        reply: { status: 200, body: JSON.stringify(mwSuggestions) },
+      }],
+    })
+    const result = await service.testConnection({})
+    expect(result.elapsedMs).toBeGreaterThanOrEqual(0)
+  })
+
+  it('rejects without a request when neither the input nor the saved key exists', async () => {
+    const { http, service } = setup({ key: null })
+    const error = await capture(service.testConnection({}))
+    expect(isPluginError(error)).toBe(true)
+    if (isPluginError(error)) {
+      expect(error.app.messageKey).toBe('note-dictionary-no-key')
+      expect(error.app.stage).toBe('settings')
+    }
+    expect(http.requests).toHaveLength(0)
+  })
+
+  it('treats a credential read failure as a missing key', async () => {
+    const credentials = new FakeCredentials('mw-test-key')
+    credentials.failure = new Error('vault down')
+    const { http, service } = setup({ credentials })
+    const error = await capture(service.testConnection({}))
+    expect(isPluginError(error)).toBe(true)
+    if (isPluginError(error)) {
+      expect(error.app.messageKey).toBe('note-dictionary-no-key')
+    }
+    expect(http.requests).toHaveLength(0)
+  })
+
+  it.each([
+    [401, 'note-dictionary-auth'],
+    [403, 'note-dictionary-auth'],
+    [429, 'note-dictionary-rate'],
+    [500, 'note-dictionary-unavailable'],
+    [503, 'note-dictionary-unavailable'],
+    [302, 'note-dictionary-unavailable'],
+  ])('maps HTTP %i to %s', async (status, messageKey) => {
+    const { service } = setup({
+      routes: [{ matcher: 'dictionaryapi.com', reply: { status, body: '' } }],
+    })
+    const error = await capture(service.testConnection({}))
+    expect(isPluginError(error)).toBe(true)
+    if (isPluginError(error)) expect(error.app.messageKey).toBe(messageKey)
+  })
+
+  it.each([
+    [ERROR_CODES.aiAuth, 'note-dictionary-auth'],
+    [ERROR_CODES.aiRateLimit, 'note-dictionary-rate'],
+    [ERROR_CODES.aiServer, 'note-dictionary-unavailable'],
+    [ERROR_CODES.aiNetwork, 'note-dictionary-unavailable'],
+  ])('maps transport PluginError %s to %s', async (code, messageKey) => {
+    const transport: HttpTransport = {
+      async request() {
+        throw createError({
+          stage: 'transport',
+          code,
+          messageKey: 'error-ai-auth',
+        })
+      },
+      stream() {
+        throw new Error('unused')
+      },
+    }
+    const { service } = setup({ transport })
+    const error = await capture(service.testConnection({}))
+    expect(isPluginError(error)).toBe(true)
+    if (isPluginError(error)) expect(error.app.messageKey).toBe(messageKey)
+  })
+
+  it('maps a transport timeout PluginError to note-dictionary-timeout', async () => {
+    const transport: HttpTransport = {
+      async request() {
+        throw createError({
+          stage: 'transport',
+          code: ERROR_CODES.aiNetwork,
+          messageKey: 'error-ai-network',
+          detail: 'request timeout',
+        })
+      },
+      stream() {
+        throw new Error('unused')
+      },
+    }
+    const { service } = setup({ transport })
+    const error = await capture(service.testConnection({}))
+    expect(isPluginError(error)).toBe(true)
+    if (isPluginError(error)) {
+      expect(error.app.messageKey).toBe('note-dictionary-timeout')
+    }
+  })
+
+  it('maps a transport oversized-response PluginError to note-dictionary-invalid', async () => {
+    const transport: HttpTransport = {
+      async request() {
+        throw createError({
+          stage: 'transport',
+          code: ERROR_CODES.aiResponseTooLarge,
+          messageKey: 'error-ai-response-too-large',
+        })
+      },
+      stream() {
+        throw new Error('unused')
+      },
+    }
+    const { service } = setup({ transport })
+    const error = await capture(service.testConnection({}))
+    expect(isPluginError(error)).toBe(true)
+    if (isPluginError(error)) {
+      expect(error.app.messageKey).toBe('note-dictionary-invalid')
+    }
+  })
+
+  it('maps the 8s timeout to note-dictionary-timeout', async () => {
+    const clock = new FakeClock()
+    const transport = createFakeTransport(new FakeHttp([{
+      matcher: 'dictionaryapi.com',
+      reply: { hang: true },
+    }]))
+    const { service } = setup({ clock, transport })
+    const pending = service.testConnection({})
+    await waitFor(() => transport.specs.length === 1)
+    clock.advance(TIME.dictionaryTimeoutMs)
+    const error = await capture(pending)
+    expect(isPluginError(error)).toBe(true)
+    if (isPluginError(error)) {
+      expect(error.app.messageKey).toBe('note-dictionary-timeout')
+    }
+  })
+
+  it.each([
+    ['empty body', ''],
+    ['plain text', 'not json'],
+    ['object', '{"meta":{}}'],
+    ['mixed array', '[{"meta":{}}, "go"]'],
+  ])('maps %s to note-dictionary-invalid', async (_name, body) => {
+    const { service } = setup({
+      routes: [{
+        matcher: 'dictionaryapi.com',
+        reply: { status: 200, body },
+      }],
+    })
+    const error = await capture(service.testConnection({}))
+    expect(isPluginError(error)).toBe(true)
+    if (isPluginError(error)) {
+      expect(error.app.messageKey).toBe('note-dictionary-invalid')
+    }
+  })
+
+  it('maps invalid UTF-8 bytes to note-dictionary-invalid', async () => {
+    const { service } = setup({
+      routes: [{
+        matcher: 'dictionaryapi.com',
+        reply: { status: 200, bytes: new Uint8Array([0xff]) },
+      }],
+    })
+    const error = await capture(service.testConnection({}))
+    expect(isPluginError(error)).toBe(true)
+    if (isPluginError(error)) {
+      expect(error.app.messageKey).toBe('note-dictionary-invalid')
+    }
+  })
+
+  it('maps an oversized response to note-dictionary-invalid', async () => {
+    const { service } = setup({
+      routes: [{
+        matcher: 'dictionaryapi.com',
+        reply: {
+          status: 200,
+          bytes: new Uint8Array(LIMITS.maxResponseBytes + 1),
+        },
+      }],
+    })
+    const error = await capture(service.testConnection({}))
+    expect(isPluginError(error)).toBe(true)
+    if (isPluginError(error)) {
+      expect(error.app.messageKey).toBe('note-dictionary-invalid')
+    }
+  })
+
+  it('never logs the MW key while testing', async () => {
+    const calls: Array<{ event: string; fields?: Record<string, unknown> }> = []
+    const logger: Logger = {
+      debug: (event, fields) => calls.push({ event, fields }),
+      info: (event, fields) => calls.push({ event, fields }),
+      warn: (event, fields) => calls.push({ event, fields }),
+      error: (event, fields) => calls.push({ event, fields }),
+    }
+    const { service } = setup({
+      logger,
+      credentials: new FakeCredentials('super-secret-key'),
+      routes: [okRoute()],
+    })
+    await service.testConnection({})
+    expect(JSON.stringify(calls)).not.toContain('super-secret-key')
   })
 })

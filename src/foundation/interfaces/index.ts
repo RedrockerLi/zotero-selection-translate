@@ -121,6 +121,9 @@ export interface MwTools {
 
 export interface DictionaryService {
   lookup(word: string, signal: AbortSignal): Promise<DictionaryResult>
+  testConnection(
+    input: DictionaryTestConnectionInput,
+  ): Promise<{ elapsedMs: number }>
 }
 
 export interface AudioService {
@@ -299,6 +302,11 @@ export interface TestConnectionInput {
   apiKey?: string
 }
 
+export interface DictionaryTestConnectionInput {
+  /** Unsaved MW API key; when empty the saved `mw` credential is used. */
+  apiKey?: string
+}
+
 export type TestConnectionResult =
   | { ok: true; elapsedMs: number }
   | { ok: false; error: AppError }
@@ -309,6 +317,9 @@ export interface PluginPublicApi {
   credentials: CredentialsService
   cache: CacheService
   testConnection(input: TestConnectionInput): Promise<TestConnectionResult>
+  testDictionaryConnection(
+    input: DictionaryTestConnectionInput,
+  ): Promise<TestConnectionResult>
   openPreferences(): void
   t(key: L10nKey, params?: Record<string, string | number>): string
   languageName(code: TargetLanguage): string

@@ -33,10 +33,10 @@ describe('preferences.xhtml structure', () => {
     const sections = localNameElements(root, 'groupbox')
     expect(sections.map(section => section.getAttribute('id'))).toEqual([
       'ztr-section-ai',
+      'ztr-section-dictionary',
       'ztr-section-language',
       'ztr-section-prompts',
       'ztr-section-cache',
-      'ztr-section-test',
       'ztr-section-about',
     ])
   })
@@ -58,7 +58,7 @@ describe('preferences.xhtml structure', () => {
     }
   })
 
-  it('contains every AI connection control, including the optional MW key', () => {
+  it('contains every AI connection control and its test button', () => {
     for (const id of [
       'prefs-protocol',
       'prefs-base-url',
@@ -66,17 +66,13 @@ describe('preferences.xhtml structure', () => {
       'prefs-api-key',
       'prefs-api-key-save',
       'prefs-api-key-clear',
-      'prefs-mw-key',
-      'prefs-mw-key-save',
-      'prefs-mw-key-clear',
-      'prefs-mw-get-key',
+      'prefs-test-ai',
+      'ztr-test-ai-status',
     ]) {
       expect(document.getElementById(id), id).toBeTruthy()
     }
     const apiKey = document.getElementById('prefs-api-key') as HTMLInputElement
-    const mwKey = document.getElementById('prefs-mw-key') as HTMLInputElement
     expect(apiKey.getAttribute('type')).toBe('password')
-    expect(mwKey.getAttribute('type')).toBe('password')
 
     const protocolItems = localNameElements(document.getElementById('prefs-protocol')!, 'menuitem')
     expect(protocolItems.map(item => item.getAttribute('value'))).toEqual([
@@ -85,6 +81,29 @@ describe('preferences.xhtml structure', () => {
       'anthropic-messages',
       'gemini',
     ])
+  })
+
+  it('contains the Merriam-Webster dictionary controls and its test button', () => {
+    for (const id of [
+      'prefs-mw-key',
+      'prefs-mw-key-save',
+      'prefs-mw-key-clear',
+      'prefs-mw-get-key',
+      'prefs-test-dictionary',
+      'ztr-test-dictionary-status',
+    ]) {
+      expect(document.getElementById(id), id).toBeTruthy()
+    }
+    const mwKey = document.getElementById('prefs-mw-key') as HTMLInputElement
+    expect(mwKey.getAttribute('type')).toBe('password')
+
+    const heading = document.querySelector(
+      '#ztr-section-dictionary [data-l10n-id="prefs-section-dictionary"]',
+    )
+    expect(heading).toBeTruthy()
+    expect(document.getElementById('ztr-section-test')).toBeNull()
+    expect(document.getElementById('prefs-test-connection')).toBeNull()
+    expect(document.getElementById('ztr-test-status')).toBeNull()
   })
 
   it('contains the target language, prompt, and read-only schema controls', () => {
@@ -125,13 +144,12 @@ describe('preferences.xhtml structure', () => {
     expect(document.querySelector('[data-l10n-id="prefs-api-key-hint"]')).toBeNull()
   })
 
-  it('contains cache statistics, clear buttons, and the test-connection control', () => {
+  it('contains cache statistics and clear buttons', () => {
     for (const id of [
       'prefs-cache-lookups',
       'prefs-cache-audio',
       'prefs-cache-refresh',
       'prefs-cache-clear',
-      'prefs-test-connection',
     ]) {
       expect(document.getElementById(id), id).toBeTruthy()
     }
