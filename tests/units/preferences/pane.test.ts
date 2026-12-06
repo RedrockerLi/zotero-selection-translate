@@ -227,7 +227,8 @@ describe('AI connection and target language saves', () => {
       'https://api.example.com/v1',
     )
     expect((byId<HTMLInputElement>(document, 'prefs-model')).value).toBe('gpt-4o')
-    expect(textOf(document, 'ztr-ai-save-status')).toBe('已保存')
+    expect(textOf(document, 'ztr-ai-save-status')).toBe('')
+    expect(isVisible(byId(document, 'ztr-ai-save-status'))).toBe(false)
     expect(isVisible(byId(document, 'ztr-error-base-url'))).toBe(false)
   })
 

@@ -736,7 +736,6 @@ function createController(
     writeValue(doc, 'prefs-base-url', saved.baseUrl)
     writeValue(doc, 'prefs-model', saved.model)
     updateHttpWarning()
-    setStatus(aiSaveStatus, translate(api, 'prefs-saved'), 'success')
   }
 
   const saveTargetLanguage = (): void => {
@@ -904,9 +903,6 @@ function createController(
 
     if (inputElement) inputElement.value = ''
     renderCredentialStatus(status, statusElement, warningElement, errorElement)
-    if (name === 'ai') {
-      setStatus(aiSaveStatus, translate(api, 'prefs-saved'), 'success')
-    }
   }
 
   const clearCredential = async (
