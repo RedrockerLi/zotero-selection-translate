@@ -162,6 +162,33 @@ const CARD_STYLE = `
   color: var(--fill-secondary, #666);
   overflow-wrap: anywhere;
 }
+[data-ztr-card] .zt-card-pronounce {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  color: var(--fill-secondary, #666);
+  background: transparent;
+  cursor: pointer;
+}
+[data-ztr-card] .zt-card-pronounce:hover {
+  color: var(--fill-primary, #222);
+  background: var(--fill-quaternary, rgba(128, 128, 128, 0.18));
+}
+[data-ztr-card] .zt-card-pronounce:focus-visible {
+  outline: 2px solid var(--fill-primary, #222);
+  outline-offset: 1px;
+}
+[data-ztr-card] .zt-card-pronounce svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+}
 [data-ztr-card] .zt-card-section {
   margin: 6px 0;
 }
@@ -235,6 +262,32 @@ function ensureCardStyle(doc: Document): void {
   STYLED_DOCUMENTS.add(doc)
 }
 
+const SVG_NS = 'http://www.w3.org/2000/svg'
+
+/** 发音图标：实心扬声器 + 两条声波弧线，颜色继承 currentColor。 */
+function createPronounceIcon(doc: Document): Element {
+  const svg = doc.createElementNS(SVG_NS, 'svg')
+  svg.setAttribute('viewBox', '0 0 16 16')
+  svg.setAttribute('aria-hidden', 'true')
+  svg.setAttribute('focusable', 'false')
+
+  const cone = doc.createElementNS(SVG_NS, 'path')
+  cone.setAttribute(
+    'd',
+    'M7.5 2.6 4.2 5.3H2.4a.8.8 0 0 0-.8.8v3.8a.8.8 0 0 0 .8.8h1.8l3.3 2.7a.5.5 0 0 0 .8-.4V3a.5.5 0 0 0-.8-.4Z',
+  )
+
+  const arcs = doc.createElementNS(SVG_NS, 'path')
+  arcs.setAttribute('d', 'M10.6 5.2a3.4 3.4 0 0 1 0 5.6M12.4 3.4a5.6 5.6 0 0 1 0 9.2')
+  arcs.setAttribute('fill', 'none')
+  arcs.setAttribute('stroke', 'currentColor')
+  arcs.setAttribute('stroke-width', '1.3')
+  arcs.setAttribute('stroke-linecap', 'round')
+
+  svg.append(cone, arcs)
+  return svg
+}
+
 /**
  * 创建单张卡片视图。DOM 在 create 时构建，mount 时注入样式并追加到 body；
  * 之后的 update 只修改文本/可见性，复用所有节点（尤其是 translation 的
@@ -297,8 +350,9 @@ export function createCardView(
   pronounceButton.className = 'zt-card-pronounce'
   pronounceButton.setAttribute(DOM.roleAttr, 'audio')
   pronounceButton.setAttribute(DOM.actionAttr, 'pronounce')
-  pronounceButton.textContent = t('card-pronounce')
   pronounceButton.setAttribute('aria-label', t('card-pronounce'))
+  pronounceButton.setAttribute('title', t('card-pronounce'))
+  pronounceButton.appendChild(createPronounceIcon(doc))
   pronounceButton.hidden = true
 
   pronunciationRow.append(ipaEl, pronounceButton)

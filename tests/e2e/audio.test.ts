@@ -81,6 +81,9 @@ describe('pronunciation audio', () => {
       const pronounce = action(scenario.doc, 'pronounce')
       assert.ok(pronounce)
       assert.equal(pronounce!.hidden, false)
+      assert.equal(pronounce!.textContent, '')
+      assert.ok(pronounce!.querySelector('svg'))
+      assert.ok(pronounce!.getAttribute('aria-label'))
 
       click(pronounce!)
       const db = host.host.dbs[0]

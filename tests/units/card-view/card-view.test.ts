@@ -131,6 +131,25 @@ describe('mount / root contract', () => {
     expect(roles(h.card, 'attribution')).toEqual([])
   })
 
+  it('发音按钮使用喇叭图标与无障碍名称，不显示文字', () => {
+    const h = setupCard({ 'card-pronounce': 'PRONOUNCE' })
+    h.card.update(wordState({
+      phase: 'word-complete',
+      titleText: 'go',
+      ipa: 'wɛnt',
+      audioUrl: 'https://audio.test/went.mp3',
+    }))
+
+    const button = action(h.card, 'pronounce')
+    expect(button.textContent).toBe('')
+    expect(button.getAttribute('aria-label')).toBe('PRONOUNCE')
+    expect(button.getAttribute('title')).toBe('PRONOUNCE')
+    const icon = button.querySelector('svg')
+    expect(icon).not.toBeNull()
+    expect(icon?.getAttribute('aria-hidden')).toBe('true')
+    expect(icon?.querySelectorAll('path')).toHaveLength(2)
+  })
+
   it('句子与单词的标题都使用固定本地化文案作为 aria-label', () => {
     const h = setupCard({
       'card-title-translate': 'TRANSLATE',
@@ -651,7 +670,10 @@ describe('messages, notes and text safety', () => {
       englishDefinition: '<b id="xss-b">bold</b>',
     }))
 
-    expect(h.card.getElement().querySelector('img, svg, script, b')).toBeNull()
+    expect(h.card.getElement().querySelector('img, script, b')).toBeNull()
+    for (const name of ['title', 'original-word', 'meaning', 'definition']) {
+      expect(role(h.card, name).querySelector('img, svg, script, b'), name).toBeNull()
+    }
     expect(role(h.card, 'title').textContent).toBe('<img id="xss-img" src=x>')
     expect(role(h.card, 'meaning').textContent).toBe('<script id="xss-script">alert(1)</script>')
     expect(role(h.card, 'definition').textContent).toBe('<b id="xss-b">bold</b>')
@@ -661,7 +683,7 @@ describe('messages, notes and text safety', () => {
       translation: '<b id="xss-translation">bold</b>',
       streaming: true,
     }))
-    expect(h.card.getElement().querySelector('b')).toBeNull()
+    expect(role(h.card, 'translation').querySelector('b')).toBeNull()
     expect(role(h.card, 'translation').textContent).toBe('<b id="xss-translation">bold</b>')
   })
 
