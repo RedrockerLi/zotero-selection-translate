@@ -84,6 +84,7 @@ export const L10N_KEYS = [
   'prefs-test-connecting',
   'prefs-test-success',
   'prefs-test-failure',
+  'prefs-test-failure-detail',
   'prefs-section-prompts',
   'prefs-dictionary-prompt',
   'prefs-plain-prompt',

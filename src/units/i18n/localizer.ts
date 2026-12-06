@@ -98,6 +98,10 @@ const PARAM_ALIASES: Partial<Record<L10nKey, Readonly<Record<string, string>>>> 
     reason: 'message',
     detail: 'message',
   },
+  'prefs-test-failure-detail': {
+    error: 'message',
+    reason: 'message',
+  },
   'prefs-error-prompt-missing-variable': {
     names: 'variables',
     list: 'variables',

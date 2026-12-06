@@ -18,6 +18,7 @@ import type {
   TestConnectionResult,
 } from '../../foundation/interfaces'
 import { isL10nKey, type L10nKey } from '../../foundation/l10n'
+import { describeError } from '../../foundation/util'
 import type {
   CacheStats,
   CredentialName,
@@ -1014,6 +1015,7 @@ function createController(
   const renderTestResult = (
     element: Element | null,
     result: TestConnectionResult | null,
+    thrownDetail?: string,
   ): void => {
     if (result && result.ok) {
       const elapsed = typeof result.elapsedMs === 'number'
@@ -1030,7 +1032,17 @@ function createController(
     const message = result && result.ok === false
       ? translate(api, result.error.messageKey)
       : translate(api, 'error-unknown')
-    setStatus(element, translate(api, 'prefs-test-failure', { message }), 'error')
+    const detail = (result && result.ok === false ? result.error.detail : '')
+      || thrownDetail
+      || ''
+    const hasDetail = detail.trim() !== '' && !isL10nKey(detail)
+    setStatus(
+      element,
+      hasDetail
+        ? translate(api, 'prefs-test-failure-detail', { message, detail })
+        : translate(api, 'prefs-test-failure', { message }),
+      'error',
+    )
   }
 
   const runAiTestConnection = async (): Promise<void> => {
@@ -1071,8 +1083,8 @@ function createController(
         if (keyValidation.value !== '') input.apiKey = keyValidation.value
         renderTestResult(aiTestStatus, await api.testConnection(input))
       }
-      catch {
-        renderTestResult(aiTestStatus, null)
+      catch (error) {
+        renderTestResult(aiTestStatus, null, describeError(error))
       }
       finally {
         setDisabled(aiTestButton, false)
@@ -1120,8 +1132,8 @@ function createController(
           await api.testDictionaryConnection(input),
         )
       }
-      catch {
-        renderTestResult(dictionaryTestStatus, null)
+      catch (error) {
+        renderTestResult(dictionaryTestStatus, null, describeError(error))
       }
       finally {
         setDisabled(dictionaryTestButton, false)

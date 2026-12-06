@@ -17,7 +17,7 @@ import type {
 } from '../../foundation/interfaces'
 import type { Clock, Logger } from '../../foundation/ports'
 import type { DictionaryLookup, DictionaryResult } from '../../foundation/types'
-import { createAbortController, isAborted, utf8Bytes } from '../../foundation/util'
+import { createAbortController, describeError, isAborted, utf8Bytes } from '../../foundation/util'
 import { buildLookupUrl, normalizeDictionaryQuery } from './query'
 import {
   classifyHttpStatus,
@@ -171,13 +171,20 @@ function failureResult(status: DictionaryFailure): DictionaryResult {
   }
 }
 
-function testFailure(status: DictionaryFailure): PluginError {
+function testFailure(status: DictionaryFailure, detail?: string): PluginError {
   return createError({
     stage: 'dictionary',
     code: `dictionary-${status}`,
     messageKey: FAILURE_MESSAGE_KEYS[status],
     retryable: true,
+    detail,
   })
+}
+
+/** Preserve a transport PluginError's detail; otherwise describe the raw error. */
+function failureDetail(error: unknown): string {
+  if (isPluginError(error) && error.app.detail) return error.app.detail
+  return describeError(error)
 }
 
 /**
@@ -403,7 +410,13 @@ export function createDictionaryService(deps: DictionaryServiceDeps): Dictionary
       })
     }
 
-    const gate = createTimeoutGate(createAbortController().signal, clock)
+    let gate: TimeoutGate
+    try {
+      gate = createTimeoutGate(createAbortController().signal, clock)
+    }
+    catch (error) {
+      throw testFailure('network', describeError(error))
+    }
     const startedAt = clock.now()
     try {
       let response: DictionaryHttpResponse
@@ -419,41 +432,47 @@ export function createDictionaryService(deps: DictionaryServiceDeps): Dictionary
       }
       catch (error) {
         if (gate.timedOut() || clock.now() - startedAt >= TIME.dictionaryTimeoutMs) {
-          throw testFailure('timeout')
+          throw testFailure('timeout', 'request timed out')
         }
-        if (isTimeoutFailure(error)) throw testFailure('timeout')
-        if (isResponseTooLarge(error)) throw testFailure('invalid-response')
+        if (isTimeoutFailure(error)) throw testFailure('timeout', failureDetail(error))
+        if (isResponseTooLarge(error)) {
+          throw testFailure('invalid-response', 'response exceeded the size limit')
+        }
         if (isPluginError(error)) {
-          if (error.app.code === ERROR_CODES.aiAuth) throw testFailure('auth')
-          if (error.app.code === ERROR_CODES.aiRateLimit) throw testFailure('rate-limit')
-          throw testFailure('network')
+          if (error.app.code === ERROR_CODES.aiAuth) {
+            throw testFailure('auth', failureDetail(error))
+          }
+          if (error.app.code === ERROR_CODES.aiRateLimit) {
+            throw testFailure('rate-limit', failureDetail(error))
+          }
+          throw testFailure('network', failureDetail(error))
         }
         const httpStatus = errorStatus(error)
         if (httpStatus !== undefined) {
           const failure = classifyHttpStatus(httpStatus)
-          if (failure) throw testFailure(failure)
+          if (failure) throw testFailure(failure, `HTTP ${httpStatus}`)
         }
-        throw testFailure('network')
+        throw testFailure('network', failureDetail(error))
       }
 
       if (gate.timedOut() || clock.now() - startedAt >= TIME.dictionaryTimeoutMs) {
-        throw testFailure('timeout')
+        throw testFailure('timeout', 'request timed out')
       }
 
       const statusFailure = classifyHttpStatus(response.status)
-      if (statusFailure) throw testFailure(statusFailure)
+      if (statusFailure) throw testFailure(statusFailure, `HTTP ${response.status}`)
 
       const bytes = response.bytes
       if (bytes instanceof Uint8Array && bytes.byteLength > LIMITS.maxResponseBytes) {
-        throw testFailure('invalid-response')
+        throw testFailure('invalid-response', 'response exceeded the size limit')
       }
       const text = responseText(response)
-      if (text === null) throw testFailure('invalid-response')
+      if (text === null) throw testFailure('invalid-response', 'response is not valid UTF-8')
       if (!(bytes instanceof Uint8Array) && utf8Bytes(text) > LIMITS.maxResponseBytes) {
-        throw testFailure('invalid-response')
+        throw testFailure('invalid-response', 'response exceeded the size limit')
       }
       if (parseDictionaryPayload(text).kind === 'invalid') {
-        throw testFailure('invalid-response')
+        throw testFailure('invalid-response', 'unexpected response body')
       }
 
       return { elapsedMs: Math.max(0, clock.now() - startedAt) }

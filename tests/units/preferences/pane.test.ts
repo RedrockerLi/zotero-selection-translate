@@ -704,7 +704,7 @@ describe('dictionary connection test', () => {
     expect(textOf(document, 'ztr-test-dictionary-status')).toContain('连接失败')
   })
 
-  it('shows an unknown error when the API rejects', async () => {
+  it('shows the thrown error detail when the API rejects', async () => {
     const api = createFakeApi()
     api.setTestDictionaryConnectionResult(async () => {
       throw new Error('boom')
@@ -714,7 +714,29 @@ describe('dictionary connection test', () => {
     await flushAsync()
 
     expect(textOf(pane.document, 'ztr-test-dictionary-status')).toBe(
-      '连接失败：发生未知错误，请重试',
+      '连接失败：发生未知错误，请重试（boom）',
+    )
+  })
+
+  it('shows the result detail when a connection test fails', async () => {
+    const api = createFakeApi()
+    api.setTestConnectionResult({
+      ok: false,
+      error: {
+        stage: 'transport',
+        code: 'ai-network',
+        messageKey: 'error-ai-network',
+        retryable: true,
+        retryScope: 'none',
+        detail: 'NS_ERROR_CONNECTION_REFUSED',
+      },
+    })
+    const pane = await open({ api })
+    click(pane.window, byId(pane.document, 'prefs-test-ai'))
+    await flushAsync()
+
+    expect(textOf(pane.document, 'ztr-test-ai-status')).toBe(
+      '连接失败：网络错误或超时（NS_ERROR_CONNECTION_REFUSED）',
     )
   })
 

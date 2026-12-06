@@ -880,7 +880,10 @@ describe('dictionary service: connection test', () => {
     })
     const error = await capture(service.testConnection({}))
     expect(isPluginError(error)).toBe(true)
-    if (isPluginError(error)) expect(error.app.messageKey).toBe(messageKey)
+    if (isPluginError(error)) {
+      expect(error.app.messageKey).toBe(messageKey)
+      expect(error.app.detail).toBe(`HTTP ${status}`)
+    }
   })
 
   it.each([

@@ -1,5 +1,6 @@
 import { PLAIN_PROMPT_SUFFIX } from '../foundation/defaults'
 import { createError, isPluginError } from '../foundation/errors'
+import { describeError } from '../foundation/util'
 import type {
   AiClient,
   CredentialsService,
@@ -23,18 +24,18 @@ export function createTestConnection(deps: {
 }): (input: TestConnectionInput) => Promise<TestConnectionResult> {
   return async (input: TestConnectionInput): Promise<TestConnectionResult> => {
     const { settings } = input
-    const key = (input.apiKey ?? (await deps.credentials.get('ai')) ?? '').trim()
-    if (!settings.ai.baseUrl.trim() || !settings.ai.model.trim() || !key) {
-      return {
-        ok: false,
-        error: createError({
-          stage: 'settings',
-          code: 'settings-incomplete',
-          messageKey: 'prefs-error-incomplete-ai',
-        }).app,
-      }
-    }
     try {
+      const key = (input.apiKey ?? (await deps.credentials.get('ai')) ?? '').trim()
+      if (!settings.ai.baseUrl.trim() || !settings.ai.model.trim() || !key) {
+        return {
+          ok: false,
+          error: createError({
+            stage: 'settings',
+            code: 'settings-incomplete',
+            messageKey: 'prefs-error-incomplete-ai',
+          }).app,
+        }
+      }
       const rendered = deps.prompt.renderTestPrompt(
         settings.plainPrompt,
         settings.targetLanguage,
@@ -63,6 +64,7 @@ export function createTestConnection(deps: {
           stage: 'ai',
           code: 'unknown',
           messageKey: 'error-unknown',
+          detail: describeError(error),
         }).app,
       }
     }
@@ -93,6 +95,7 @@ export function createDictionaryTestConnection(deps: {
           stage: 'dictionary',
           code: 'unknown',
           messageKey: 'error-unknown',
+          detail: describeError(error),
         }).app,
       }
     }

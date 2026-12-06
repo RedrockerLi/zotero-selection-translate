@@ -6,6 +6,7 @@ import {
   SUPPORTED_LOCALES,
 } from '../../../src/units/i18n'
 import {
+  MENUITEM_LABEL_KEYS,
   PARAMETERIZED_KEYS,
   parseFtl,
   readFtl,
@@ -91,6 +92,20 @@ describe('locale FTL files and built-in fallbacks', () => {
     for (const locale of SUPPORTED_LOCALES) {
       for (const [key, value] of Object.entries(expected)) {
         expect(FALLBACK_STRINGS[locale][key as keyof typeof expected]).toBe(value)
+      }
+    }
+  })
+
+  it('localizes menuitem labels through Fluent message attributes', () => {
+    // XUL menulists render the selected menuitem's `label` attribute. A
+    // value-only message makes Fluent remove that attribute and write
+    // textContent instead, which leaves the dropdown blank.
+    for (const locale of SUPPORTED_LOCALES) {
+      const { attributes, errors } = parseFtl(readFtl(locale), locale)
+      expect(errors).toEqual([])
+      for (const key of MENUITEM_LABEL_KEYS) {
+        expect(attributes.get(key)?.get('label'), `${locale}/${key}`).toBeTruthy()
+        expect(attributes.get(key)?.get('label')).toBe(FALLBACK_STRINGS[locale][key])
       }
     }
   })
