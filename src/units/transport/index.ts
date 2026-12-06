@@ -9,7 +9,7 @@ import {
 import type { HttpTransport } from '../../foundation/interfaces'
 import type { Clock, Logger, XhrLike, ZoteroHttpApi } from '../../foundation/ports'
 import type { RequestSpec, StreamRequestSpec } from '../../foundation/types'
-import { createAbortController, deferred, messageOf } from '../../foundation/util'
+import { createAbortController, describeError, deferred } from '../../foundation/util'
 
 export interface HttpTransportDeps {
   zoteroHttp: ZoteroHttpApi
@@ -52,13 +52,6 @@ const systemClock: Clock = {
   clearTimeout(id) {
     globalThis.clearTimeout(id as unknown as ReturnType<typeof globalThis.setTimeout>)
   },
-}
-
-/** Redacts credentials that may appear in transport error messages. */
-function describeError(error: unknown): string {
-  return messageOf(error)
-    .replace(/([?&](?:key|api[_-]?key)=)[^&\s]+/gi, '$1***')
-    .replace(/(Bearer\s+)\S+/gi, '$1***')
 }
 
 /**
@@ -306,7 +299,10 @@ function buildZoteroOptions(
     body: spec.body,
     headers: spec.headers ?? {},
     responseType,
-    responseCharset: 'utf-8',
+    // Zotero 10's HTTP.request throws ReferenceError before send() when this
+    // option is set (http.js references an undefined `responseCharset`).
+    // JSON and SSE are UTF-8 by default, and the dictionary path decodes
+    // arraybuffer responses with TextDecoder.
     followRedirects: false,
     successCodes: false,
     errorDelayMax: 0,

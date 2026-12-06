@@ -84,10 +84,20 @@ function isValidParams(params: BootstrapParams | undefined): params is Bootstrap
 function loadMainScript(rootURI: string): void {
   const services = typeof Services !== 'undefined' ? Services : undefined
   const loader = services?.scriptloader
-  if (!loader || typeof loader.loadSubScript !== 'function') {
+  if (!loader) {
     throw new Error('Services.scriptloader is unavailable')
   }
-  loader.loadSubScript(`${rootURI}main.js`)
+  const uri = `${rootURI}main.js`
+  // The subscript loader caches by URL, so a reinstalled XPI can keep running
+  // the previous main.js. Mirror Zotero's own bootstrap load and bypass it.
+  if (typeof loader.loadSubScriptWithOptions === 'function') {
+    loader.loadSubScriptWithOptions(uri, { target: globalThis, ignoreCache: true })
+    return
+  }
+  if (typeof loader.loadSubScript !== 'function') {
+    throw new Error('Services.scriptloader is unavailable')
+  }
+  loader.loadSubScript(uri)
 }
 
 async function runStartup(params: BootstrapParams): Promise<void> {

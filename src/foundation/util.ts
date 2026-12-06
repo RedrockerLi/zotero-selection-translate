@@ -1,3 +1,5 @@
+import { LIMITS } from './constants'
+
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value)
 }
@@ -37,16 +39,68 @@ export function deferred<T>(): Deferred<T> {
 
 type AbortControllerCtor = new () => AbortController
 
-function getAbortControllerCtor(): AbortControllerCtor | undefined {
-  const globalCtor = (globalThis as unknown as { AbortController?: AbortControllerCtor }).AbortController
-  if (globalCtor) return globalCtor
+interface AbortControllerWindow {
+  AbortController?: AbortControllerCtor
+}
+
+function abortControllerFromWindow(candidate: unknown): AbortControllerCtor | undefined {
+  if (!candidate || typeof candidate !== 'object') return undefined
   try {
-    const services = typeof Services !== 'undefined' ? Services : undefined
-    const hidden = services?.appShell?.hiddenDOMWindow
-    if (hidden?.AbortController) return hidden.AbortController as AbortControllerCtor
+    const ctor = (candidate as AbortControllerWindow).AbortController
+    return typeof ctor === 'function' ? ctor : undefined
   }
   catch {
-    // ignore unavailable hidden window
+    // A window that is closing can deny property access.
+    return undefined
+  }
+}
+
+/**
+ * Zotero's plugin sandbox does not expose AbortController, and Gecko 140 only
+ * creates `Services.appShell.hiddenDOMWindow` on macOS. Resolve the constructor
+ * from a live Zotero window instead, lazily, so startup before the main window
+ * exists still works.
+ */
+function getAbortControllerCtor(): AbortControllerCtor | undefined {
+  const scope = globalThis as unknown as {
+    AbortController?: AbortControllerCtor
+    Zotero?: {
+      getMainWindow?: () => unknown
+      getMainWindows?: () => unknown[]
+    }
+  }
+  if (typeof scope.AbortController === 'function') return scope.AbortController
+
+  const windows: unknown[] = []
+  try {
+    const zotero = scope.Zotero
+    if (zotero && typeof zotero.getMainWindow === 'function') {
+      windows.push(zotero.getMainWindow())
+    }
+    if (zotero && typeof zotero.getMainWindows === 'function') {
+      const all = zotero.getMainWindows()
+      if (Array.isArray(all)) windows.push(...all)
+    }
+  }
+  catch {
+    // No Zotero global, or no window available yet.
+  }
+  try {
+    const services = typeof Services !== 'undefined' ? Services : undefined
+    const wm = services?.wm as { getMostRecentWindow?: (type: string) => unknown } | undefined
+    if (wm && typeof wm.getMostRecentWindow === 'function') {
+      windows.push(wm.getMostRecentWindow('navigator:browser'))
+    }
+    // On non-macOS this getter throws; the candidate loop skips it.
+    windows.push(services?.appShell?.hiddenDOMWindow)
+  }
+  catch {
+    // No window service in this environment.
+  }
+
+  for (const window of windows) {
+    const ctor = abortControllerFromWindow(window)
+    if (ctor) return ctor
   }
   return undefined
 }
@@ -113,12 +167,50 @@ export function createToken(prefix = 'ztr'): string {
 }
 
 export function messageOf(error: unknown): string {
-  if (error instanceof Error) return error.message
   if (typeof error === 'string') return error
+  if (error && typeof error === 'object') {
+    try {
+      // Duck typing catches chrome-realm errors whose `instanceof Error` is
+      // false across compartments and would otherwise serialize to `{}`.
+      const record = error as { message?: unknown; name?: unknown }
+      if (typeof record.message === 'string' && record.message.trim() !== '') {
+        return record.message
+      }
+      if (typeof record.name === 'string' && record.name.trim() !== '') {
+        return record.name
+      }
+    }
+    catch {
+      // Property access can be denied for a window object that is closing.
+    }
+  }
   try {
-    return JSON.stringify(error)
+    const json = JSON.stringify(error)
+    if (typeof json === 'string' && json !== '' && json !== '{}') return json
   }
   catch {
+    // Circular or non-serializable values fall through to String().
+  }
+  try {
     return String(error)
   }
+  catch {
+    return 'unknown error'
+  }
+}
+
+const SECRET_QUERY = /([?&](?:key|api[_-]?key)=)[^&\s]+/gi
+const SECRET_HEADER = /(Bearer\s+)\S+/gi
+const SECRET_JSON = /("(?:api[_-]?key|key)"\s*:\s*")[^"]+/gi
+
+/** Single-line, truncated error text with common credential patterns redacted. */
+export function describeError(error: unknown): string {
+  const text = messageOf(error).replace(/\s+/g, ' ').trim()
+  return truncate(
+    text
+      .replace(SECRET_QUERY, '$1***')
+      .replace(SECRET_HEADER, '$1***')
+      .replace(SECRET_JSON, '$1***'),
+    LIMITS.maxDetailChars,
+  )
 }

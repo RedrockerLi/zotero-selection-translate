@@ -51,7 +51,6 @@ describe('http transport request', () => {
       body: '{"prompt":"selection"}',
       headers: { Authorization: 'Bearer test-key' },
       responseType: 'text',
-      responseCharset: 'utf-8',
       followRedirects: false,
       successCodes: false,
       errorDelayMax: 0,
@@ -59,6 +58,8 @@ describe('http transport request', () => {
       logBodyLength: 0,
       timeout: 1234,
     })
+    // Zotero 10's http.js throws on `responseCharset` before sending.
+    expect(record?.options.responseCharset).toBeUndefined()
     expect(record?.options.cancellerReceiver).toBeTypeOf('function')
     expect(record?.options.requestObserver).toBeUndefined()
   })

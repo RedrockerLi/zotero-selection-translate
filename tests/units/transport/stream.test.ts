@@ -67,7 +67,6 @@ describe('http transport stream', () => {
       body: '{"stream":true}',
       headers: { 'Content-Type': 'application/json' },
       responseType: 'text',
-      responseCharset: 'utf-8',
       followRedirects: false,
       successCodes: false,
       errorDelayMax: 0,
@@ -75,6 +74,8 @@ describe('http transport stream', () => {
       logBodyLength: 0,
       timeout: 0,
     })
+    // Zotero 10's http.js throws on `responseCharset` before sending.
+    expect(options?.responseCharset).toBeUndefined()
     expect(options?.requestObserver).toBeTypeOf('function')
     expect(options?.cancellerReceiver).toBeTypeOf('function')
     expect(http.requests).toHaveLength(1)

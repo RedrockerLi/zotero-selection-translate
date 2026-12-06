@@ -9,6 +9,7 @@ const PARAMS: BootstrapParams = {
 
 interface Host {
   loads: string[]
+  optionLoads: Array<{ uri: string; options?: Record<string, unknown> }>
   zotero: {
     debug: ReturnType<typeof vi.fn>
     warn: ReturnType<typeof vi.fn>
@@ -18,15 +19,29 @@ interface Host {
 
 function installHost(options: {
   scriptLoader?: (uri: string) => void
+  withOptionsLoader?: boolean
   zotero?: Record<string, unknown>
 } = {}): Host {
   const loads: string[] = []
+  const optionLoads: Array<{ uri: string; options?: Record<string, unknown> }> = []
   const services = {
     scriptloader: {
       loadSubScript: (uri: string) => {
         loads.push(uri)
         options.scriptLoader?.(uri)
       },
+      ...(options.withOptionsLoader
+        ? {
+            loadSubScriptWithOptions: (
+              uri: string,
+              loadOptions?: Record<string, unknown>,
+            ) => {
+              loads.push(uri)
+              optionLoads.push({ uri, options: loadOptions })
+              options.scriptLoader?.(uri)
+            },
+          }
+        : {}),
     },
   }
   const zotero = options.zotero ?? {
@@ -38,6 +53,7 @@ function installHost(options: {
   ;(globalThis as Record<string, unknown>).Zotero = zotero
   return {
     loads,
+    optionLoads,
     zotero: zotero as Host['zotero'],
   }
 }
@@ -114,6 +130,20 @@ describe('bootstrap startup', () => {
     expect(host.loads).toEqual([`${PARAMS.rootURI}main.js`])
     expect(calls).toEqual(['loaded', 'start'])
     expect(start).toHaveBeenCalledWith(PARAMS)
+  })
+
+  it('bypasses the subscript cache for main.js when supported', async () => {
+    const host = installHost({
+      withOptionsLoader: true,
+      scriptLoader: () => globalMain({ start: vi.fn(async () => {}) }),
+    })
+    const module = await loadBootstrap()
+
+    await module.startup(PARAMS)
+
+    expect(host.loads).toEqual([`${PARAMS.rootURI}main.js`])
+    expect(host.optionLoads).toHaveLength(1)
+    expect(host.optionLoads[0]?.options).toMatchObject({ ignoreCache: true })
   })
 
   it('is idempotent for repeated startup calls', async () => {
