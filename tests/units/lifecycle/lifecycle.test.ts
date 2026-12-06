@@ -310,7 +310,8 @@ describe('shutdown', () => {
     for (const key of FULL_PREF_KEYS) expect(h.prefs.has(key)).toBe(true)
     expect(h.prefs.has('extensions.zotero.unrelated')).toBe(true)
     expect(h.credentials.clearAll).not.toHaveBeenCalled()
-    expect(h.cache.clearAll).not.toHaveBeenCalled()
+    expect(h.cache.clearLookups).not.toHaveBeenCalled()
+    expect(h.cache.clearAudio).not.toHaveBeenCalled()
     expect(h.file.removeTree).not.toHaveBeenCalled()
   })
 

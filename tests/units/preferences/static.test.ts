@@ -149,7 +149,8 @@ describe('preferences.xhtml structure', () => {
       'prefs-cache-lookups',
       'prefs-cache-audio',
       'prefs-cache-refresh',
-      'prefs-cache-clear',
+      'prefs-cache-clear-lookups',
+      'prefs-cache-clear-audio',
     ]) {
       expect(document.getElementById(id), id).toBeTruthy()
     }

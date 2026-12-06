@@ -310,7 +310,7 @@ describe('cache service stats and clear', () => {
     expect(stats.audio).toEqual({ entries: 1, bytes: 4 })
   })
 
-  it('clears both tables and vacuums without touching credentials', async () => {
+  it('clears only the lookup table and vacuums without touching credentials', async () => {
     const { cache, dir, file } = await makeHarness()
     await cache.ready()
     const credentialsPath = path.join(dir, 'credentials.json')
@@ -318,17 +318,33 @@ describe('cache service stats and clear', () => {
     await cache.putLookup('key', makeLookup('key'), null)
     await cache.putAudio(AUDIO_URL, 'audio/mpeg', new Uint8Array([1, 2, 3]))
 
-    await cache.clearAll()
+    await cache.clearLookups()
 
     expect(await cache.stats()).toEqual({
       lookups: { entries: 0, bytes: 0 },
-      audio: { entries: 0, bytes: 0 },
+      audio: { entries: 1, bytes: 3 },
       available: true,
     })
     expect(await file.readText(credentialsPath)).toBe('{"ai":"secret"}')
+    expect(await cache.getAudio(AUDIO_URL)).not.toBeNull()
 
     await cache.putLookup('after', makeLookup('after'), null)
     expect(await cache.getLookup('after')).not.toBeNull()
+  })
+
+  it('clears only the audio table', async () => {
+    const { cache } = await makeHarness()
+    await cache.ready()
+    await cache.putLookup('key', makeLookup('key'), null)
+    await cache.putAudio(AUDIO_URL, 'audio/mpeg', new Uint8Array([1, 2, 3]))
+
+    await cache.clearAudio()
+
+    const stats = await cache.stats()
+    expect(stats.lookups.entries).toBe(1)
+    expect(stats.audio).toEqual({ entries: 0, bytes: 0 })
+    expect(await cache.getAudio(AUDIO_URL)).toBeNull()
+    expect(await cache.getLookup('key')).not.toBeNull()
   })
 
   it('serializes clear against a concurrent write', async () => {
@@ -336,12 +352,12 @@ describe('cache service stats and clear', () => {
     await cache.ready()
     await cache.putAudio(AUDIO_URL, 'audio/mpeg', new Uint8Array([1, 2, 3]))
 
-    const clearing = cache.clearAll()
+    const clearing = cache.clearLookups()
     const writing = cache.putLookup('racing', makeLookup('racing'), null)
     await Promise.all([clearing, writing])
 
     expect(await cache.getLookup('racing')).not.toBeNull()
-    expect((await cache.stats()).audio.entries).toBe(0)
+    expect((await cache.stats()).audio.entries).toBe(1)
   })
 
   it('reports unavailable stats when the database cannot be opened', async () => {
@@ -563,7 +579,8 @@ describe('cache service failure and lifecycle', () => {
     expect(await cache.getAudio(AUDIO_URL)).toBeNull()
     await expect(cache.putLookup('word', makeLookup('word'), null)).resolves.toBeUndefined()
     await expect(cache.putAudio(AUDIO_URL, 'audio/mpeg', new Uint8Array([1]))).resolves.toBeUndefined()
-    await expect(cache.clearAll()).resolves.toBeUndefined()
+    await expect(cache.clearLookups()).resolves.toBeUndefined()
+    await expect(cache.clearAudio()).resolves.toBeUndefined()
     await expect(cache.close()).resolves.toBeUndefined()
     expect(logger.warnings()).toContain('cache-init-failed')
   })

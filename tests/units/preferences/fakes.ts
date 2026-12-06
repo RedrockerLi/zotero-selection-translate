@@ -75,7 +75,8 @@ export interface FakeCalls {
   credentialClear: CredentialName[]
   credentialStatus: CredentialName[]
   cacheStats: number
-  cacheClearAll: number
+  cacheClearLookups: number
+  cacheClearAudio: number
   testConnection: TestConnectionInput[]
   testDictionaryConnection: DictionaryTestConnectionInput[]
   openPreferences: number
@@ -207,7 +208,8 @@ export function createFakeApi(options: FakeApiOptions = {}): FakePreferencesApi 
     credentialClear: [],
     credentialStatus: [],
     cacheStats: 0,
-    cacheClearAll: 0,
+    cacheClearLookups: 0,
+    cacheClearAudio: 0,
     testConnection: [],
     testDictionaryConnection: [],
     openPreferences: 0,
@@ -322,10 +324,15 @@ export function createFakeApi(options: FakeApiOptions = {}): FakePreferencesApi 
         audio: { ...cacheStatsValue.audio },
       }
     },
-    clearAll: async (): Promise<void> => {
-      calls.cacheClearAll += 1
+    clearLookups: async (): Promise<void> => {
+      calls.cacheClearLookups += 1
       if (cacheClearError) throw new Error('cache clear failed')
-      cacheStatsValue = emptyStats()
+      cacheStatsValue = { ...cacheStatsValue, lookups: { entries: 0, bytes: 0 } }
+    },
+    clearAudio: async (): Promise<void> => {
+      calls.cacheClearAudio += 1
+      if (cacheClearError) throw new Error('cache clear failed')
+      cacheStatsValue = { ...cacheStatsValue, audio: { entries: 0, bytes: 0 } }
     },
     close: async () => {},
   }

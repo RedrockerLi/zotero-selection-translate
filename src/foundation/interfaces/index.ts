@@ -75,7 +75,8 @@ export interface CacheService {
   getAudio(url: string): Promise<{ mime: string; bytes: Uint8Array } | null>
   putAudio(url: string, mime: string, bytes: Uint8Array): Promise<void>
   stats(): Promise<CacheStats>
-  clearAll(): Promise<void>
+  clearLookups(): Promise<void>
+  clearAudio(): Promise<void>
   close(): Promise<void>
 }
 

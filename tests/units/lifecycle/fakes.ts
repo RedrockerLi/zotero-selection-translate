@@ -113,7 +113,8 @@ export function createFakeCache(order: string[] = []): CacheService {
     getAudio: vi.fn(async () => null),
     putAudio: vi.fn(async () => {}),
     stats: vi.fn(async () => emptyStats),
-    clearAll: vi.fn(async () => {}),
+    clearLookups: vi.fn(async () => {}),
+    clearAudio: vi.fn(async () => {}),
     close: vi.fn(async () => {
       order.push('cache.close')
     }),

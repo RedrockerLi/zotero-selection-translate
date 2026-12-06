@@ -520,11 +520,18 @@ export function createCacheService(deps: CacheServiceDeps): CacheService {
     return result ?? emptyStats(false)
   }
 
-  async function clearAll(): Promise<void> {
+  async function clearLookups(): Promise<void> {
     await withDatabase<void>(undefined, async db => {
       await db.queryAsync('DELETE FROM lookups')
+      // 只清理词典缓存表，不触碰 audio、credentials.json 与 prefs。
+      await db.queryAsync('VACUUM')
+    })
+  }
+
+  async function clearAudio(): Promise<void> {
+    await withDatabase<void>(undefined, async db => {
       await db.queryAsync('DELETE FROM audio')
-      // 只清理缓存表，不触碰 credentials.json 与 prefs。
+      // 只清理发音缓存表，不触碰 lookups、credentials.json 与 prefs。
       await db.queryAsync('VACUUM')
     })
   }
@@ -570,7 +577,8 @@ export function createCacheService(deps: CacheServiceDeps): CacheService {
     getAudio,
     putAudio,
     stats,
-    clearAll,
+    clearLookups,
+    clearAudio,
     close,
   }
 }

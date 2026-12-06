@@ -50,14 +50,22 @@ describe('cache service unit e2e', () => {
       expect(stats.lookups.entries).toBe(1)
       expect(stats.audio).toEqual({ entries: 1, bytes: bytes.byteLength })
 
-      await cache.clearAll()
+      await cache.clearLookups()
+      expect(await cache.stats()).toEqual({
+        lookups: { entries: 0, bytes: 0 },
+        audio: { entries: 1, bytes: bytes.byteLength },
+        available: true,
+      })
+      expect(await cache.getLookup('e2e')).toBeNull()
+      expect(await cache.getStaleLookup('e2e')).toBeNull()
+      expect(await cache.getAudio(AUDIO_URL)).not.toBeNull()
+
+      await cache.clearAudio()
       expect(await cache.stats()).toEqual({
         lookups: { entries: 0, bytes: 0 },
         audio: { entries: 0, bytes: 0 },
         available: true,
       })
-      expect(await cache.getLookup('e2e')).toBeNull()
-      expect(await cache.getStaleLookup('e2e')).toBeNull()
       expect(await cache.getAudio(AUDIO_URL)).toBeNull()
 
       await cache.close()

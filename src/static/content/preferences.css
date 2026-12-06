@@ -18,6 +18,11 @@
   min-width: 110px;
 }
 
+#prefs-cache-clear-lookups,
+#prefs-cache-clear-audio {
+  margin-inline-start: auto;
+}
+
 .ztr-select {
   min-width: 220px;
 }

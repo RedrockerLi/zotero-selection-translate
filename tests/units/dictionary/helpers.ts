@@ -115,10 +115,12 @@ export class FakeCache implements CacheService {
     }
   }
 
-  async clearAll(): Promise<void> {
+  async clearLookups(): Promise<void> {
     this.fresh.clear()
     this.stale.clear()
   }
+
+  async clearAudio(): Promise<void> {}
 
   async close(): Promise<void> {}
 }

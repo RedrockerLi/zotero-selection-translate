@@ -19,7 +19,8 @@ interface ApiCalls {
   saveAiConnection: number
   testConnection: number
   testDictionaryConnection: number
-  clearAll: number
+  clearLookups: number
+  clearAudio: number
 }
 
 describe('built preferences pane', () => {
@@ -51,7 +52,8 @@ describe('built preferences pane', () => {
       saveAiConnection: 0,
       testConnection: 0,
       testDictionaryConnection: 0,
-      clearAll: 0,
+      clearLookups: 0,
+      clearAudio: 0,
     }
     const snapshot = {
       targetLanguage: 'zh-Hans',
@@ -91,8 +93,11 @@ describe('built preferences pane', () => {
           audio: { entries: 1, bytes: 64 },
           available: true,
         }),
-        clearAll: async () => {
-          calls.clearAll += 1
+        clearLookups: async () => {
+          calls.clearLookups += 1
+        },
+        clearAudio: async () => {
+          calls.clearAudio += 1
         },
       },
       testConnection: async () => {
@@ -157,9 +162,19 @@ describe('built preferences pane', () => {
       'dictionary test success status',
     )
 
-    const clearButton = doc.querySelector('#prefs-cache-clear') as HTMLButtonElement
-    clearButton.dispatchEvent(new win.MouseEvent('click', { bubbles: true }))
-    await until(() => calls.clearAll === 1, 'cache clear')
+    const clearLookupsButton = doc.querySelector(
+      '#prefs-cache-clear-lookups',
+    ) as HTMLButtonElement
+    clearLookupsButton.dispatchEvent(new win.MouseEvent('click', { bubbles: true }))
+    await until(() => calls.clearLookups === 1, 'dictionary cache clear')
+    assert.equal(calls.clearAudio, 0)
+
+    const clearAudioButton = doc.querySelector(
+      '#prefs-cache-clear-audio',
+    ) as HTMLButtonElement
+    clearAudioButton.dispatchEvent(new win.MouseEvent('click', { bubbles: true }))
+    await until(() => calls.clearAudio === 1, 'audio cache clear')
+    assert.equal(calls.clearLookups, 1)
     assert.match(doc.querySelector('#ztr-api-key-status')?.textContent ?? '', /-key/)
     win.close()
   })

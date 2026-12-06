@@ -454,7 +454,8 @@ describe('API key handling', () => {
 
     expect(api.calls.credentialClear).toEqual(['ai'])
     expect(textOf(document, 'ztr-api-key-status')).toBe('未保存')
-    expect(api.calls.cacheClearAll).toBe(0)
+    expect(api.calls.cacheClearLookups).toBe(0)
+    expect(api.calls.cacheClearAudio).toBe(0)
   })
 
   it('warns when credentials are session-only', async () => {
@@ -792,7 +793,7 @@ describe('cache statistics and clearing', () => {
     expect(textOf(pane.document, 'prefs-cache-audio')).toContain('456')
   })
 
-  it('requires confirmation before clearing and preserves the API key', async () => {
+  it('requires confirmation before clearing the dictionary cache and preserves the rest', async () => {
     const api = createFakeApi({
       aiStatus: {
         configured: true,
@@ -810,20 +811,44 @@ describe('cache statistics and clearing', () => {
     const { document, window } = pane
 
     stubConfirm(window, false)
-    click(window, byId(document, 'prefs-cache-clear'))
+    click(window, byId(document, 'prefs-cache-clear-lookups'))
     await flushAsync()
-    expect(api.calls.cacheClearAll).toBe(0)
+    expect(api.calls.cacheClearLookups).toBe(0)
 
     stubConfirm(window, true)
-    click(window, byId(document, 'prefs-cache-clear'))
+    click(window, byId(document, 'prefs-cache-clear-lookups'))
     await flushAsync()
-    expect(api.calls.cacheClearAll).toBe(1)
+    expect(api.calls.cacheClearLookups).toBe(1)
+    expect(api.calls.cacheClearAudio).toBe(0)
     expect(textOf(document, 'prefs-cache-lookups')).toContain('0')
-    expect(textOf(document, 'prefs-cache-audio')).toContain('0')
-    expect(textOf(document, 'ztr-cache-status')).toBe('缓存已清除')
+    expect(textOf(document, 'prefs-cache-audio')).toContain('2')
+    expect(textOf(document, 'prefs-cache-audio')).toContain('456')
+    expect(textOf(document, 'ztr-cache-status')).toBe('词典缓存已清除')
     expect(api.calls.credentialClear).toEqual([])
     expect(api.getCredentialStatus('ai').configured).toBe(true)
     expect(textOf(document, 'ztr-api-key-status')).toBe('已保存（尾号 abcd）')
+  })
+
+  it('clears only the audio cache after confirmation', async () => {
+    const api = createFakeApi({
+      cacheStats: {
+        lookups: { entries: 5, bytes: 1234 },
+        audio: { entries: 2, bytes: 456 },
+        available: true,
+      },
+    })
+    const pane = await open({ api })
+    const { document, window } = pane
+
+    stubConfirm(window, true)
+    click(window, byId(document, 'prefs-cache-clear-audio'))
+    await flushAsync()
+    expect(api.calls.cacheClearAudio).toBe(1)
+    expect(api.calls.cacheClearLookups).toBe(0)
+    expect(textOf(document, 'prefs-cache-audio')).toContain('0')
+    expect(textOf(document, 'prefs-cache-lookups')).toContain('5')
+    expect(textOf(document, 'prefs-cache-lookups')).toContain('1234')
+    expect(textOf(document, 'ztr-cache-status')).toBe('发音缓存已清除')
   })
 
   it('refreshes statistics on demand', async () => {
@@ -850,7 +875,7 @@ describe('cache statistics and clearing', () => {
     api.setCacheStatsError(false)
     api.setCacheClearError(true)
     stubConfirm(pane.window, true)
-    click(pane.window, byId(pane.document, 'prefs-cache-clear'))
+    click(pane.window, byId(pane.document, 'prefs-cache-clear-audio'))
     await flushAsync()
     expect(textOf(pane.document, 'ztr-cache-status')).toBe('无法清除缓存')
   })

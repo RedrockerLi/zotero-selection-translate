@@ -189,7 +189,8 @@ function isPluginApi(value: unknown): value is PluginPublicApi {
     && typeof credentials.clear === 'function'
     && !!cache
     && typeof cache.stats === 'function'
-    && typeof cache.clearAll === 'function'
+    && typeof cache.clearLookups === 'function'
+    && typeof cache.clearAudio === 'function'
     && typeof api.testConnection === 'function'
     && typeof api.testDictionaryConnection === 'function'
     && typeof api.t === 'function'
@@ -602,7 +603,8 @@ function createController(
   const cacheAudio = byId<HTMLElement>(doc, 'prefs-cache-audio')
   const cacheStatus = byId<HTMLElement>(doc, 'ztr-cache-status')
   const cacheRefreshButton = byId(doc, 'prefs-cache-refresh')
-  const cacheClearButton = byId(doc, 'prefs-cache-clear')
+  const cacheClearLookupsButton = byId(doc, 'prefs-cache-clear-lookups')
+  const cacheClearAudioButton = byId(doc, 'prefs-cache-clear-audio')
 
   const aiTestButton = byId(doc, 'prefs-test-ai')
   const aiTestStatus = byId<HTMLElement>(doc, 'ztr-test-ai-status')
@@ -973,26 +975,34 @@ function createController(
     else setStatus(cacheStatus, translate(api, 'prefs-cache-unavailable'), 'error')
   }
 
-  const clearCache = async (): Promise<void> => {
+  interface CacheClearTarget {
+    button: Element | null
+    title: L10nKey
+    confirm: L10nKey
+    cleared: L10nKey
+    clear(): Promise<void>
+  }
+
+  const clearCacheTarget = async (target: CacheClearTarget): Promise<void> => {
     const confirmed = confirmAction(
       win,
-      translate(api, 'prefs-cache-clear-title'),
-      translate(api, 'prefs-cache-clear-confirm'),
+      translate(api, target.title),
+      translate(api, target.confirm),
     )
     if (!confirmed) return
 
-    setDisabled(cacheClearButton, true)
+    setDisabled(target.button, true)
     try {
-      await api.cache.clearAll()
+      await target.clear()
       const available = await loadCacheStats()
-      if (available) setStatus(cacheStatus, translate(api, 'prefs-cache-cleared'), 'success')
+      if (available) setStatus(cacheStatus, translate(api, target.cleared), 'success')
       else setStatus(cacheStatus, translate(api, 'prefs-cache-unavailable'), 'error')
     }
     catch {
       setStatus(cacheStatus, translate(api, 'prefs-error-cache-clear'), 'error')
     }
     finally {
-      setDisabled(cacheClearButton, false)
+      setDisabled(target.button, false)
     }
   }
 
@@ -1227,8 +1237,23 @@ function createController(
       setDisabled(cacheRefreshButton, false)
     })()
   })
-  listenButton(cacheClearButton, () => {
-    void clearCache()
+  listenButton(cacheClearLookupsButton, () => {
+    void clearCacheTarget({
+      button: cacheClearLookupsButton,
+      title: 'prefs-cache-clear-lookups-title',
+      confirm: 'prefs-cache-clear-lookups-confirm',
+      cleared: 'prefs-cache-lookups-cleared',
+      clear: () => api.cache.clearLookups(),
+    })
+  })
+  listenButton(cacheClearAudioButton, () => {
+    void clearCacheTarget({
+      button: cacheClearAudioButton,
+      title: 'prefs-cache-clear-audio-title',
+      confirm: 'prefs-cache-clear-audio-confirm',
+      cleared: 'prefs-cache-audio-cleared',
+      clear: () => api.cache.clearAudio(),
+    })
   })
 
   bindExternalLink(byId(doc, 'ztr-mw-logo-link'), ATTRIBUTION_URL)

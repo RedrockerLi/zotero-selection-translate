@@ -137,7 +137,9 @@ export class FakeAudioCache implements CacheService {
     }
   }
 
-  async clearAll(): Promise<void> {
+  async clearLookups(): Promise<void> {}
+
+  async clearAudio(): Promise<void> {
     this.audio.clear()
   }
 
