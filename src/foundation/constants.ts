@@ -87,7 +87,7 @@ export const DICTIONARY = {
   product: 'learners',
   schemaVersion: 1,
   audioBase: 'https://media.merriam-webster.com/audio/prons/en/us/mp3',
-  attributionUrl: 'https://www.learnersdictionary.com/',
+  attributionUrl: 'https://www.merriam-webster.com/',
 } as const
 
 export const CARD = {

@@ -55,7 +55,7 @@ API Key 只显示“已保存”和尾号掩码，不会回显明文。Key 按�
 
 ### Merriam-Webster 使用限制
 
-词典数据来自 Merriam-Webster's Learner's Dictionary with Audio API，需遵守其 API 条款；免费 Key 通常仅限非商业用途。商业分发或商业使用前，请向 Merriam-Webster 申请相应授权。设置页显示 Merriam-Webster 官方标志、完整产品名与链接；单词卡不显示 MW 标志或文字署名。
+词典数据来自 Merriam-Webster's Learner's Dictionary with Audio API，需遵守其 API 条款；免费 Key 通常仅限非商业用途。商业分发或商业使用前，请向 Merriam-Webster 申请相应授权。设置页显示随明暗主题切换的 Merriam-Webster 官方标志（50×50）、完整产品名与 Merriam-Webster 官网链接；单词卡不显示 MW 标志或文字署名。
 
 - https://dictionaryapi.com/
 - https://dictionaryapi.com/products/api-learners-dictionary

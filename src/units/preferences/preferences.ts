@@ -1167,6 +1167,7 @@ function createController(
     void clearCache()
   })
 
+  bindExternalLink(byId(doc, 'ztr-mw-logo-link'), ATTRIBUTION_URL)
   bindExternalLink(byId(doc, 'ztr-mw-attribution-link'), ATTRIBUTION_URL)
   bindExternalLink(byId(doc, 'prefs-mw-get-key'), MW_KEY_URL)
 

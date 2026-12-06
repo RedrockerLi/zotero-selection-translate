@@ -710,10 +710,29 @@ describe('about, privacy, attribution, and link safety', () => {
     expect(text).toContain('选中文本会发送给你配置的 AI 服务')
 
     const attribution = byId(document, 'ztr-mw-attribution-link')
-    expect(attribution.getAttribute('href')).toBe('https://www.learnersdictionary.com/')
-    expect(document.querySelector('img.ztr-mw-logo')?.getAttribute('src')).toBe('mw-logo.png')
+    expect(attribution.getAttribute('href')).toBe('https://www.merriam-webster.com/')
+    expect(byId(document, 'ztr-mw-logo-link').getAttribute('href')).toBe(
+      'https://www.merriam-webster.com/',
+    )
     const getKey = byId(document, 'prefs-mw-get-key')
     expect(getKey.getAttribute('href')).toBe('https://dictionaryapi.com/')
+  })
+
+  it('opens the Merriam-Webster website from the logo and attribution links', async () => {
+    const launched: string[] = []
+    const pane = await open({
+      beforeInit: (_document, window) => {
+        ;(window as unknown as Record<string, unknown>).Zotero = {
+          launchURL: (url: string) => launched.push(url),
+        }
+      },
+    })
+    click(pane.window, byId(pane.document, 'ztr-mw-logo-link'))
+    click(pane.window, byId(pane.document, 'ztr-mw-attribution-link'))
+    expect(launched).toEqual([
+      'https://www.merriam-webster.com/',
+      'https://www.merriam-webster.com/',
+    ])
   })
 
   it('shows and hides the HTTP warning with the Base URL scheme', async () => {

@@ -113,14 +113,31 @@
 .ztr-attribution {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   margin-block: 10px 2px;
 }
 
-.ztr-mw-logo {
+.ztr-mw-logo-link {
+  display: inline-flex;
   flex: none;
+  line-height: 0;
+  border-radius: 4px;
+}
+
+.ztr-mw-logo {
+  display: block;
   width: 50px;
   height: 50px;
-  border-radius: 50%;
-  background: #fff;
+  background: url("mw-logo-light.png") center / 50px 50px no-repeat;
+}
+
+@media (prefers-color-scheme: dark) {
+  .ztr-mw-logo {
+    background-image: url("mw-logo-dark.png");
+  }
+}
+
+.ztr-mw-logo-link:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
 }

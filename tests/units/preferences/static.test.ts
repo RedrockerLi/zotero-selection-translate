@@ -141,9 +141,14 @@ describe('preferences.xhtml structure', () => {
     expect(document.getElementById('ztr-about-version')).toBeTruthy()
     const attribution = document.getElementById('ztr-mw-attribution-link')
     expect(attribution).toBeTruthy()
-    expect(attribution?.getAttribute('href')).toBe('https://www.learnersdictionary.com/')
+    expect(attribution?.getAttribute('href')).toBe('https://www.merriam-webster.com/')
     expect(attribution?.getAttribute('data-l10n-id')).toBe('card-attribution')
-    expect(root.querySelector('img.ztr-mw-logo')?.getAttribute('src')).toBe('mw-logo.png')
+
+    const logoLink = document.getElementById('ztr-mw-logo-link')
+    expect(logoLink?.getAttribute('href')).toBe('https://www.merriam-webster.com/')
+    const logo = document.getElementById('ztr-mw-logo')
+    expect(logo?.getAttribute('role')).toBe('img')
+    expect(logo?.getAttribute('aria-label')).toBe('Merriam-Webster')
 
     const l10nIds = new Set(
       Array.from(root.querySelectorAll('[data-l10n-id]'))
@@ -193,8 +198,11 @@ describe('preferences unit source hygiene', () => {
     }
   })
 
-  it('keeps CSS free of script and external URL loading', () => {
+  it('loads only packaged logo images from CSS', () => {
     const css = readFileSync(path.join(CONTENT_DIR, 'preferences.css'), 'utf8')
-    expect(css).not.toMatch(/@import|url\s*\(/i)
+    expect(css).not.toMatch(/@import/i)
+    const urls = [...css.matchAll(/url\(\s*(['"]?)([^'")]+)\1\s*\)/gi)]
+      .map(match => match[2])
+    expect(urls.sort()).toEqual(['mw-logo-dark.png', 'mw-logo-light.png'])
   })
 })
