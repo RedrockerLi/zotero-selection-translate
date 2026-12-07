@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, it } from 'vitest'
 import { PREF_KEYS, PREF_PREFIX } from '../../src/foundation/constants'
 import type { CredentialsService } from '../../src/foundation/interfaces'
 import { FakeHttp } from '../helpers/fake-http'
-import { chatStreamChunks, mwWentResponse } from '../helpers/fixtures'
+import { chatEnvelope, chatStreamChunks, mwWentResponse, wordPayload } from '../helpers/fixtures'
 import {
   card,
   click,
@@ -104,6 +104,45 @@ describe('selection trigger', () => {
 
     // The card mounts in the reader UI document, never in the viewer iframe.
     assert.equal(scenario.viewer!.doc.querySelector('[data-ztr-card]'), null)
+  })
+
+  it('sends the captured sentence with the marked word across the reader boundary', async () => {
+    const http = new FakeHttp()
+    http.route(/dictionaryapi\.com/, { body: JSON.stringify(mwWentResponse) })
+    http.route(/ai\.example\.test/, {
+      body: JSON.stringify(chatEnvelope(wordPayload({ context_sense_id: 'go:1#0' }))),
+    })
+    const created = await createHost(http)
+    host = created.host
+    dataDir = created.dataDir
+
+    const scenario = createReaderScenario({
+      text: 'The team went home after the match.',
+      selection: 'went',
+    })
+    const createTreeWalker = scenario.selectionDoc.createTreeWalker.bind(scenario.selectionDoc)
+    Object.defineProperty(scenario.selectionDoc, 'createTreeWalker', {
+      configurable: true,
+      value: (root: Node, whatToShow?: number, filter?: unknown): TreeWalker => {
+        if (filter !== undefined && filter !== null) {
+          throw new TypeError('content cannot read a chrome NodeFilter')
+        }
+        return createTreeWalker(root, whatToShow)
+      },
+    })
+
+    dispatchPopup(host, scenario, { text: 'went' })
+    click(scenario.button)
+    await until(
+      () => card(scenario.doc)?.getAttribute('data-ztr-phase') === 'word-complete',
+      'word completion',
+    )
+
+    const ai = http.requests.find(request => /ai\.example\.test/.test(String(request.url)))
+    assert.ok(ai)
+    const body = String(ai!.options.body)
+    assert.match(body, /The team \[went\] home after the match\./)
+    assert.doesNotMatch(body, /no surrounding sentence available/)
   })
 
   it('does not inject the button in a read-only reader', async () => {

@@ -1,4 +1,4 @@
-import { DOM, PLUGIN_ID } from '../../foundation/constants'
+import { CONTEXT, DOM, PLUGIN_ID } from '../../foundation/constants'
 import type {
   ContextExtractor,
   CredentialsService,
@@ -12,6 +12,8 @@ import type {
 import type { Logger, ZoteroFacade } from '../../foundation/ports'
 import type {
   ClassificationResult,
+  PdfPageChar,
+  PdfSelection,
   ReaderPopupEvent,
   Rect,
   SelectionIdentity,
@@ -64,6 +66,8 @@ interface SelectionRecord {
   range: Range | null
   /** Document containing the selection; differs from `doc` for PDF/EPUB views. */
   selectionDoc: Document | null
+  /** PDF source selection from the reader's character data, when available. */
+  pdfSelection: PdfSelection | null
   identity: SelectionIdentity
   button: HTMLButtonElement
   /** Bumped per popup render; an async click from an older render is discarded. */
@@ -832,6 +836,180 @@ export function createReaderIntegration(deps: ReaderIntegrationDeps): ReaderInte
     return docGenerations.get(record.doc) === record.generation
   }
 
+  /**
+   * PDF 视图按最近交互顺序排列。分栏时另一个视图可能仍保留旧选区，
+   * 且可能停在同一页，因此不能固定按 primary 优先。
+   *
+   * Reading Mode 的 SDT 覆盖层显示时，选区发生在覆盖层的 DOM 中，
+   * 底层 PDFView 的 `_selectionRanges` 是切换模式前的旧数据，不能使用。
+   */
+  function pdfViews(reader: unknown): Array<Record<string, unknown>> {
+    if (!isRecord(reader)) return []
+    try {
+      const internal = reader._internalReader
+      if (!isRecord(internal)) return []
+      const primary = isRecord(internal._primaryView) ? internal._primaryView : null
+      const secondary = isRecord(internal._secondaryView) ? internal._secondaryView : null
+      const lastPrimary = internal._lastViewPrimary !== false
+      const activeOverlay = isRecord(lastPrimary
+        ? internal._primarySDTView
+        : internal._secondarySDTView)
+      if (activeOverlay) return []
+      const ordered = lastPrimary
+        ? [primary, secondary]
+        : [secondary, primary]
+      return ordered.filter((view): view is Record<string, unknown> => view !== null)
+    }
+    catch {
+      return []
+    }
+  }
+
+  /** 选区文本只比较内容；空格、换行数量由渲染方式决定。 */
+  function normalizeSelectionText(value: string): string {
+    return value.replace(/\s+/g, ' ').trim()
+  }
+
+  function pdfPageChar(value: unknown): PdfPageChar | null {
+    if (!isRecord(value)) return null
+    try {
+      return {
+        c: typeof value.c === 'string' ? value.c : '',
+        ignorable: value.ignorable === true,
+        spaceAfter: value.spaceAfter === true,
+        lineBreakAfter: value.lineBreakAfter === true,
+        paragraphBreakAfter: value.paragraphBreakAfter === true,
+      }
+    }
+    catch {
+      return null
+    }
+  }
+
+  /** 页与页拼接时分隔文本，避免上一页末尾与下一页开头粘成一个词。 */
+  const PDF_PAGE_SEPARATOR: PdfPageChar = { c: ' ' }
+
+  /** 复制一页的字符字段；页不存在或数据不完整时返回 null。 */
+  function readPageChars(
+    pages: Record<string, unknown>,
+    pageIndex: number,
+  ): PdfPageChar[] | null {
+    const pageData = pages[pageIndex]
+    if (!isRecord(pageData)) return null
+    const rawChars = pageData.chars
+    if (!Array.isArray(rawChars) || rawChars.length === 0) return null
+    const chars: PdfPageChar[] = []
+    for (const raw of rawChars) {
+      const parsed = pdfPageChar(raw)
+      if (!parsed) return null
+      chars.push(parsed)
+    }
+    return chars
+  }
+
+  /**
+   * Read the reader's own PDF selection ranges and page characters. These are
+   * the source data Zotero uses for copying and annotations; the PDF text
+   * layer DOM is only a rendering and its Range can clip words.
+   *
+   * `range.text` is the reader's own reconstruction of the selected
+   * characters. A range whose text does not match the popup annotation is a
+   * stale selection from the other split view (or from before a mode change)
+   * and must not be used.
+   *
+   * The selected page is always included. Adjacent pages are appended only
+   * when the selection is near that page edge, so sentences that continue on
+   * the next page stay whole without reading or parsing the rest of the PDF.
+   */
+  function capturePdfSelection(
+    reader: unknown,
+    position: unknown,
+    annotationText: string,
+  ): PdfSelection | null {
+    const pageIndex = isRecord(position)
+      && typeof position.pageIndex === 'number'
+      && Number.isInteger(position.pageIndex)
+      ? position.pageIndex
+      : null
+    const expectedText = normalizeSelectionText(annotationText)
+    if (!expectedText) return null
+
+    try {
+      for (const view of pdfViews(reader)) {
+        const ranges = view._selectionRanges
+        if (!Array.isArray(ranges)) continue
+        for (const range of ranges) {
+          if (!isRecord(range)) continue
+          if (typeof range.text !== 'string') continue
+          if (normalizeSelectionText(range.text) !== expectedText) continue
+          const positionPage = isRecord(range.position)
+            && typeof range.position.pageIndex === 'number'
+            && Number.isInteger(range.position.pageIndex)
+            ? range.position.pageIndex
+            : null
+          const directPage = typeof range.pageIndex === 'number'
+            && Number.isInteger(range.pageIndex)
+            ? range.pageIndex
+            : null
+          const rangePage = positionPage ?? directPage ?? pageIndex
+          if (rangePage === null) continue
+          if (pageIndex !== null && rangePage !== pageIndex) continue
+          const anchor = range.anchorOffset
+          const head = range.headOffset
+          if (
+            typeof anchor !== 'number'
+            || typeof head !== 'number'
+            || !Number.isInteger(anchor)
+            || !Number.isInteger(head)
+            || anchor === head
+          ) {
+            continue
+          }
+          const pages = view._pdfPages
+          if (!isRecord(pages)) continue
+          const current = readPageChars(pages, rangePage)
+          if (!current) return null
+
+          const start = Math.max(0, Math.min(anchor, head))
+          const end = Math.min(current.length, Math.max(anchor, head))
+          if (start >= end) continue
+
+          // 只有靠近页边时，相邻页的文字才可能落入句子窗口；此时把相邻页
+          // 一并拼入，句子就能跨页。边缘距离和切片都放宽到窗口的两倍，
+          // 抵消字符表与重建文本之间的长度差（ignorable、插入的空格）。
+          const edgeMargin = CONTEXT.windowRadius * 2
+          let chars = current
+          let base = 0
+          if (start <= edgeMargin) {
+            const previous = readPageChars(pages, rangePage - 1)
+            if (previous) {
+              const slice = previous.slice(
+                Math.max(0, previous.length - edgeMargin),
+              )
+              chars = [...slice, PDF_PAGE_SEPARATOR, ...chars]
+              base = slice.length + 1
+            }
+          }
+          if (current.length - end <= edgeMargin) {
+            const next = readPageChars(pages, rangePage + 1)
+            if (next) {
+              chars = [
+                ...chars,
+                PDF_PAGE_SEPARATOR,
+                ...next.slice(0, edgeMargin),
+              ]
+            }
+          }
+          return { chars, start: start + base, end: end + base }
+        }
+      }
+    }
+    catch {
+      return null
+    }
+    return null
+  }
+
   function buildClassification(text: string): ClassificationResult {
     const result = selection.analyze(text)
     if (!isClassification(result)) throw new TypeError('invalid classification result')
@@ -845,7 +1023,24 @@ export function createReaderIntegration(deps: ReaderIntegrationDeps): ReaderInte
     if (classification.kind !== 'word') return { sentence: null }
     const word = classification.word ?? classification.text
     if (!word) return { sentence: null }
-    if (!record.selectionDoc || !record.range) return { sentence: null }
+    if (record.pdfSelection) {
+      try {
+        const extracted = contextExtractor.extractPdf(record.pdfSelection, word)
+        return isWordContext(extracted) ? extracted : { sentence: null }
+      }
+      catch {
+        debug('reader.context-extraction-failed')
+        return { sentence: null }
+      }
+    }
+    if (!record.selectionDoc) {
+      debug('reader.context-capture-missing:document')
+      return { sentence: null }
+    }
+    if (!record.range) {
+      debug('reader.context-capture-missing:range')
+      return { sentence: null }
+    }
     try {
       const extracted = contextExtractor.extract(record.selectionDoc, record.range, word)
       return isWordContext(extracted) ? extracted : { sentence: null }
@@ -983,6 +1178,10 @@ export function createReaderIntegration(deps: ReaderIntegrationDeps): ReaderInte
       ? annotation.pageLabel
       : undefined
     const position = annotation?.position
+    const pdfSelection = capturePdfSelection(event.reader, position, annotationText)
+    if (!pdfSelection && isRecord(position) && typeof position.pageIndex === 'number') {
+      debug('reader.pdf-selection-missing')
+    }
     const rect = captured?.rect
       ?? selectionPopupRect(doc)
       ?? normalizeRect(rawParams?.rect)
@@ -1048,6 +1247,7 @@ export function createReaderIntegration(deps: ReaderIntegrationDeps): ReaderInte
       selection: selectionInput,
       range: captured?.range ?? null,
       selectionDoc: captured?.doc ?? null,
+      pdfSelection,
       identity,
       button,
       generation,

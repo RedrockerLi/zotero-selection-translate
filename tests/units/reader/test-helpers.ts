@@ -12,6 +12,7 @@ import type {
   ClassificationResult,
   CredentialName,
   CredentialStatus,
+  PdfSelection,
   ReaderPopupEvent,
   Rect,
   SelectionIdentity,
@@ -88,27 +89,49 @@ export function createFakeSelectionAnalyzer(): FakeSelectionAnalyzer {
 export interface FakeContextExtractor {
   extractor: ContextExtractor
   calls: Array<{ doc: Document; range: Range; word: string }>
+  pdfCalls: Array<{ selection: PdfSelection; word: string }>
   setImplementation(fn: (doc: Document, range: Range, word: string) => WordContext): void
+  setPdfImplementation(fn: (selection: PdfSelection, word: string) => WordContext): void
 }
 
 export function createFakeContextExtractor(): FakeContextExtractor {
   const calls: Array<{ doc: Document; range: Range; word: string }> = []
-  let implementation: (doc: Document, range: Range, word: string) => WordContext = () => ({
+  const pdfCalls: Array<{ selection: PdfSelection; word: string }> = []
+  const defaultContext = (): WordContext => ({
     sentence: 'The team went home after the match.',
     wordStart: 9,
     wordEnd: 13,
   })
+  let implementation = (doc: Document, range: Range, word: string): WordContext => {
+    void doc
+    void range
+    void word
+    return defaultContext()
+  }
+  let pdfImplementation = (selection: PdfSelection, word: string): WordContext => {
+    void selection
+    void word
+    return defaultContext()
+  }
   const extractor: ContextExtractor = {
     extract(doc, range, word): WordContext {
       calls.push({ doc, range, word })
       return implementation(doc, range, word)
     },
+    extractPdf(selection, word): WordContext {
+      pdfCalls.push({ selection, word })
+      return pdfImplementation(selection, word)
+    },
   }
   return {
     extractor,
     calls,
+    pdfCalls,
     setImplementation(fn) {
       implementation = fn
+    },
+    setPdfImplementation(fn) {
+      pdfImplementation = fn
     },
   }
 }

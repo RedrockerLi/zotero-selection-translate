@@ -5,7 +5,9 @@
  * 使用针对英文缩写、数字小数、闭合引号、省略号和直接引语的标点回退规则。
  */
 
-export const CONTEXT_WINDOW_RADIUS = 800
+import { CONTEXT } from '../../foundation/constants'
+
+export const CONTEXT_WINDOW_RADIUS = CONTEXT.windowRadius
 /** 返回的句子（含 `[word]` 两个方括号）的最大长度。 */
 export const MAX_CONTEXT_SENTENCE_LENGTH = 600
 export const CONTEXT_TRUNCATE_RADIUS = 300

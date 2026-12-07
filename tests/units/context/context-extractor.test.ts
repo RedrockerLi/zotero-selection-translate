@@ -6,6 +6,7 @@ import {
   createContextExtractor,
   type SentenceSegmenterLike,
 } from '../../../src/units/context'
+import { findWordRange, joinPdfPages, pdfChars } from '../../helpers/pdf'
 import { createReaderDoc, selectText } from '../../helpers/reader-dom'
 import {
   epubNestedFixture,
@@ -127,6 +128,182 @@ describe('PDF textLayer 与节点排除', () => {
     const context = createContextExtractor().extract(doc, range, 'went')
 
     expect(context).toEqual({ sentence: null, reason: 'excluded' })
+  })
+
+  it('排除区域内的嵌套子树也不参与上下文', () => {
+    const doc = paragraphDoc(
+      '<p id="paragraph">The <span class="annotation-layer">hidden <b>deep went</b></span>team went home.</p>',
+    )
+    const range = selectText(doc, 'went', 1)
+
+    const context = createContextExtractor().extract(doc, range, 'went')
+
+    expect(context.sentence).toBe('The team [went] home.')
+    expect(context.sentence).not.toContain('deep')
+  })
+})
+
+describe('PDF 源选区数据', () => {
+  const extractor = createContextExtractor({ locale: 'en' })
+
+  it('按字符表 offset 提取包含目标词的句子', () => {
+    const chars = pdfChars('The committee went home after the match.')
+    const range = findWordRange(chars, 'went')
+
+    const context = extractor.extractPdf({ chars, ...range }, 'went')
+
+    expect(context).toEqual({
+      sentence: 'The committee [went] home after the match.',
+      wordStart: 15,
+      wordEnd: 19,
+    })
+  })
+
+  it('同一个词重复出现时按选区 offset 选择正确位置', () => {
+    const chars = pdfChars('went earlier. The team went home.')
+    const second = findWordRange(chars, 'went', 1)
+
+    const context = extractor.extractPdf({ chars, ...second }, 'went')
+
+    expect(context.sentence).toBe('The team [went] home.')
+    expectMarked(context, 'went')
+  })
+
+  it('目标词不在选区位置时不取同页其他出现位置', () => {
+    const chars = pdfChars('The team went home. They are gone.')
+    const went = findWordRange(chars, 'went')
+
+    const context = extractor.extractPdf({ chars, ...went }, 'gone')
+
+    expect(context.sentence).toBeNull()
+    expect(context.reason).toBe('not-found')
+  })
+
+  it('拼接相邻页后句子可以跨页', () => {
+    const chars = joinPdfPages(
+      pdfChars('This sentence starts on the previous page and continues'),
+      pdfChars('with the selected word here.'),
+    )
+    const range = findWordRange(chars, 'word')
+
+    const context = extractor.extractPdf({ chars, ...range }, 'word')
+
+    expect(context.sentence).toBe(
+      'This sentence starts on the previous page and continues with the selected [word] here.',
+    )
+  })
+
+  it('lineBreakAfter 还原为空格后仍能分句', () => {
+    const chars = pdfChars('The committee\nwent home.')
+    const range = findWordRange(chars, 'went')
+
+    const context = extractor.extractPdf({ chars, ...range }, 'went')
+
+    expect(context.sentence).toBe('The committee [went] home.')
+  })
+
+  it('选区包含词后标点时只标记目标词', () => {
+    const chars = pdfChars('He said, "went." Then left.')
+    const range = findWordRange(chars, 'went')
+
+    const context = extractor.extractPdf(
+      { chars, start: range.start, end: range.end + 1 },
+      'went',
+    )
+
+    expect(context.sentence).toContain('[went]')
+    expect(context.sentence).not.toContain('[went.]')
+  })
+})
+
+describe('跨 compartment 边界', () => {
+  it('不向内容文档的 createTreeWalker 传入 JS filter', () => {
+    const { doc } = htmlArticleFixture()
+    const createTreeWalker = doc.createTreeWalker.bind(doc)
+    Object.defineProperty(doc, 'createTreeWalker', {
+      configurable: true,
+      value: (root: Node, whatToShow?: number, filter?: unknown): TreeWalker => {
+        if (filter !== undefined && filter !== null) {
+          throw new TypeError('content cannot read a chrome NodeFilter')
+        }
+        return createTreeWalker(root, whatToShow)
+      },
+    })
+
+    const context = createContextExtractor().extract(doc, selectText(doc, 'went'), 'went')
+
+    expect(context).toEqual({
+      sentence: 'The committee [went] home after the match.',
+      wordStart: 15,
+      wordEnd: 19,
+    })
+  })
+
+  it('Range 边界与 TreeWalker 节点来自不同 wrapper 时仍能映射', () => {
+    const { doc } = htmlArticleFixture()
+    const range = selectText(doc, 'went')
+    const start = range.startContainer as Text
+    const end = range.endContainer as Text
+
+    // Model two wrappers of the same underlying text node. The wrapper is not
+    // the same JS object, but isSameNode must identify it as the same node.
+    const wrap = (node: Text): Text => {
+      const wrapper = {
+        nodeType: 3,
+        ownerDocument: doc,
+        parentElement: node.parentElement,
+        data: node.data,
+      } as unknown as Text
+      const isSameNode = node.isSameNode.bind(node)
+      Object.defineProperty(node, 'isSameNode', {
+        configurable: true,
+        value: (other: Node | null) => other === wrapper || isSameNode(other),
+      })
+      return wrapper
+    }
+
+    const startWrapper = wrap(start)
+    const endWrapper = wrap(end)
+    const contains = doc.contains.bind(doc)
+    Object.defineProperty(doc, 'contains', {
+      configurable: true,
+      value: (node: Node) => node === startWrapper || node === endWrapper || contains(node),
+    })
+    Object.defineProperty(range, 'startContainer', {
+      configurable: true,
+      value: startWrapper,
+    })
+    Object.defineProperty(range, 'endContainer', {
+      configurable: true,
+      value: endWrapper,
+    })
+
+    const context = createContextExtractor().extract(doc, range, 'went')
+
+    expect(context.sentence).toBe('The committee [went] home after the match.')
+    expectMarked(context, 'went')
+  })
+})
+
+describe('选区边界偏移', () => {
+  it('起点晚一个字符时仍能定位目标词', () => {
+    const { doc } = htmlArticleFixture()
+    const range = selectText(doc, 'went')
+    range.setStart(range.startContainer, range.startOffset + 1)
+
+    const context = createContextExtractor().extract(doc, range, 'went')
+
+    expect(context.sentence).toBe('The committee [went] home after the match.')
+  })
+
+  it('终点早一个字符时仍能定位目标词', () => {
+    const { doc } = htmlArticleFixture()
+    const range = selectText(doc, 'went')
+    range.setEnd(range.endContainer, range.endOffset - 1)
+
+    const context = createContextExtractor().extract(doc, range, 'went')
+
+    expect(context.sentence).toBe('The committee [went] home after the match.')
   })
 })
 
@@ -298,7 +475,7 @@ describe('软失败', () => {
     const recording = createContextExtractor({
       logger: {
         debug(event, fields) {
-          calls.push({ event, fields })
+          calls.push(fields === undefined ? { event } : { event, fields })
         },
       },
     })
@@ -308,7 +485,7 @@ describe('软失败', () => {
     const failed = recording.extract(doc, range, 'went')
     expect(failed).toEqual({ sentence: null, reason: 'no-block' })
     expect(calls).toEqual([
-      { event: 'context-extraction-failed', fields: { reason: 'no-block' } },
+      { event: 'context-extraction-failed:no-block' },
     ])
     expect(JSON.stringify(calls)).not.toContain(PLAIN_SENTENCE)
 
@@ -324,6 +501,35 @@ describe('软失败', () => {
       sentence: null,
       reason: 'no-block',
     })
+  })
+
+  it('未预期异常记录 crashed 事件后仍软失败', () => {
+    const doc = paragraphDoc('<p id="paragraph">The team went home.</p>')
+    const range = selectText(doc, 'went')
+    Object.defineProperty(doc, 'createTreeWalker', {
+      configurable: true,
+      get() {
+        throw new Error('inaccessible document')
+      },
+    })
+
+    const events: string[] = []
+    const extractor = createContextExtractor({
+      logger: {
+        debug(event) {
+          events.push(event)
+        },
+      },
+    })
+
+    expect(extractor.extract(doc, range, 'went')).toEqual({
+      sentence: null,
+      reason: 'not-found',
+    })
+    expect(events).toEqual([
+      'context-extraction-crashed',
+      'context-extraction-failed:not-found',
+    ])
   })
 })
 

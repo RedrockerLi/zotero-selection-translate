@@ -98,6 +98,26 @@ export interface WordContext {
   reason?: WordContextReason
 }
 
+/** 阅读器 PDF 页字符表中的最小字段；spaceAfter/lineBreakAfter 用于还原词间空格。 */
+export interface PdfPageChar {
+  c: string
+  ignorable?: boolean
+  spaceAfter?: boolean
+  lineBreakAfter?: boolean
+  paragraphBreakAfter?: boolean
+}
+
+/**
+ * PDF 选区：字符数组中的 [start, end) 区间。
+ * 数组通常是当前页；选区靠近页边时，前后相邻页的字符会拼在两侧，
+ * 页之间插入一个空格，使跨页句子可以完整提取。
+ */
+export interface PdfSelection {
+  chars: readonly PdfPageChar[]
+  start: number
+  end: number
+}
+
 export interface ClassificationResult {
   kind: 'empty' | 'word' | 'sentence'
   /** Sentence text (trimmed original) or normalized word. */

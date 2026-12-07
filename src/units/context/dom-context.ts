@@ -107,6 +107,9 @@ const NODE_TYPE_TEXT = 3
 const NODE_TYPE_DOCUMENT = 9
 const NODE_TYPE_DOCUMENT_FRAGMENT = 11
 
+/** `NodeFilter.SHOW_TEXT`；不读取文档全局上的接口对象。 */
+const SHOW_TEXT = 4
+
 const DOCUMENT_POSITION_PRECEDING = 2
 const DOCUMENT_POSITION_FOLLOWING = 4
 
@@ -123,7 +126,6 @@ export interface BlockText {
   element: Element
   text: string
   records: TextRecord[]
-  byNode: Map<Text, TextRecord>
 }
 
 /** 返回节点自身或最近的元素祖先；Document 等非元素节点返回 null。 */
@@ -236,37 +238,27 @@ export function findBlockCandidates(doc: Document, range: Range): Element[] {
  */
 export function collectBlockText(doc: Document, block: Element): BlockText {
   const records: TextRecord[] = []
-  const byNode = new Map<Text, TextRecord>()
   const parts: string[] = []
   let length = 0
 
-  const documentWindow = doc.defaultView
-  const showText = documentWindow?.NodeFilter?.SHOW_TEXT ?? 4
   const excludedCache = new WeakMap<Element, boolean>()
-
-  const filter = {
-    acceptNode(node: Node): number {
-      // SHOW_TEXT 下通常只收到文本节点；对元素返回 SKIP，保证即使过滤器
-      // 被用于元素也不会截断后代遍历。
-      if (node.nodeType !== NODE_TYPE_TEXT) return 3 // FILTER_SKIP
-      const parent = (node as Text).parentElement
-      if (!parent) return 2 // FILTER_REJECT
-      if (isExcludedElement(parent, excludedCache)) return 2
-      return 1 // FILTER_ACCEPT
-    },
-  }
 
   let walker: TreeWalker
   try {
-    walker = doc.createTreeWalker(block, showText, filter)
+    // The reader document lives in the content compartment. A JS NodeFilter
+    // created here cannot be read by the content-side TreeWalker, so the
+    // exclusion rules are applied in the loop below instead.
+    walker = doc.createTreeWalker(block, SHOW_TEXT)
   }
   catch {
-    return { element: block, text: '', records, byNode }
+    return { element: block, text: '', records }
   }
 
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     if (node.nodeType !== NODE_TYPE_TEXT) continue
     const textNode = node as Text
+    const parent = textNode.parentElement
+    if (!parent || isExcludedElement(parent, excludedCache)) continue
     const value = textNode.data ?? ''
     const record: TextRecord = {
       node: textNode,
@@ -275,12 +267,11 @@ export function collectBlockText(doc: Document, block: Element): BlockText {
       end: length + value.length,
     }
     records.push(record)
-    byNode.set(textNode, record)
     parts.push(value)
     length += value.length
   }
 
-  return { element: block, text: parts.join(''), records, byNode }
+  return { element: block, text: parts.join(''), records }
 }
 
 function isContainerNode(node: Node): boolean {
@@ -360,7 +351,9 @@ export function offsetForBoundary(
   if (!container || !Number.isInteger(offset) || offset < 0) return null
 
   if (container.nodeType === NODE_TYPE_TEXT) {
-    const record = blockText.byNode.get(container as Text)
+    // chrome 和 content compartment 可能把同一个文本节点暴露成不同 wrapper，
+    // 所以按底层节点比较，而不是比较对象身份。
+    const record = blockText.records.find(item => item.node.isSameNode(container))
     if (!record) return null
     const inside = Math.min(offset, record.text.length)
     return record.start + inside

@@ -15,6 +15,7 @@ import type {
   DictionaryLookup,
   DictionaryResult,
   ErrorShape,
+  PdfSelection,
   ReaderPopupEvent,
   Rect,
   RequestSpec,
@@ -101,6 +102,7 @@ export interface SelectionAnalyzer {
 
 export interface ContextExtractor {
   extract(doc: Document, range: Range, word: string): WordContext
+  extractPdf(selection: PdfSelection, word: string): WordContext
 }
 
 export interface MwTools {

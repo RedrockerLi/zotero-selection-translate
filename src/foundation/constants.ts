@@ -46,6 +46,11 @@ export const AI_PROTOCOLS: readonly AiProtocol[] = [
 export const DEFAULT_TARGET_LANGUAGE: TargetLanguage = 'zh-Hans'
 export const DEFAULT_AI_PROTOCOL: AiProtocol = 'openai-chat'
 
+export const CONTEXT = {
+  /** 单词上下文在源文本中向前/向后读取的字符数。 */
+  windowRadius: 800,
+} as const
+
 export const TIME = {
   dictionaryTimeoutMs: 8_000,
   wordAiTimeoutMs: 60_000,

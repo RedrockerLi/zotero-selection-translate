@@ -1,9 +1,13 @@
 /**
  * 在拼接后的 block 文本中定位选区对应的目标词。
  *
- * 选区的起止 offset 来自 Range 边界映射；目标词按选区范围内优先、
- * 选区后小窗口兜底的顺序搜索。搜索不依赖 DOM 结构，因此跨文本节点
- * 的单词也能命中。
+ * 选区 offset 只作为位置提示：DOM Range 的边界可能落在词中间，甚至整段
+ * 错位。目标词以选区文本（normalize 后）为准，优先取与选区重叠的完整词，
+ * 其次取离选区中心最近的完整词。搜索不依赖 DOM 结构，因此跨文本节点的
+ * 单词也能命中。
+ *
+ * PDF 源数据路径传入 requireOverlap，因为字符表 offset 是权威位置，不存在
+ * 需要向两侧找回目标词的情况。
  */
 
 export interface WordLocation {
@@ -13,7 +17,14 @@ export interface WordLocation {
   length: number
 }
 
-const MAX_SELECTION_SCAN = 4096
+interface Candidate {
+  start: number
+  length: number
+  /** 前后都不是字母/数字，说明是独立单词而不是更长单词的一部分。 */
+  boundary: boolean
+  /** 文本中的大小写与目标词完全一致。 */
+  exactCase: boolean
+}
 
 function isWordCharacter(char: string | undefined): boolean {
   return !!char && /[\p{L}\p{N}]/u.test(char)
@@ -53,62 +64,79 @@ function wordVariants(word: string): string[] {
   return variants
 }
 
-function equalsIgnoringCase(a: string, b: string): boolean {
-  return a.length === b.length && a.toLowerCase() === b.toLowerCase()
-}
+function collectCandidates(text: string, variant: string): Candidate[] {
+  const candidates: Candidate[] = []
+  const seen = new Set<string>()
+  const add = (start: number): void => {
+    const key = `${start}:${variant.length}`
+    if (seen.has(key)) return
+    seen.add(key)
+    candidates.push({
+      start,
+      length: variant.length,
+      boundary: isBoundaryMatch(text, start, variant.length),
+      exactCase: text.startsWith(variant, start),
+    })
+  }
 
-function findExact(
-  text: string,
-  variant: string,
-  from: number,
-  to: number,
-): number {
-  let fallback = -1
-  let index = text.indexOf(variant, from)
-  while (index !== -1 && index + variant.length <= to) {
-    if (isBoundaryMatch(text, index, variant.length)) return index
-    if (fallback < 0) fallback = index
+  let index = text.indexOf(variant)
+  while (index !== -1) {
+    add(index)
     index = text.indexOf(variant, index + 1)
   }
-  return fallback
-}
 
-function findIgnoringCase(
-  text: string,
-  variant: string,
-  from: number,
-  to: number,
-): number {
   let pattern: RegExp
   try {
     pattern = new RegExp(escapeRegExp(variant), 'gi')
   }
   catch {
-    return -1
+    return candidates
   }
-  pattern.lastIndex = from
-  let fallback = -1
   for (;;) {
     const match = pattern.exec(text)
     if (!match) break
-    if (match.index + variant.length > to) break
-    if (isBoundaryMatch(text, match.index, variant.length)) return match.index
-    if (fallback < 0) fallback = match.index
+    add(match.index)
     pattern.lastIndex = match.index + 1
   }
-  return fallback
+  return candidates
 }
 
-function trimSelection(
-  text: string,
-  start: number,
-  end: number,
-): { start: number; end: number } {
-  let from = start
-  let to = end
-  while (from < to && /\s/.test(text[from])) from += 1
-  while (to > from && /\s/.test(text[to - 1])) to -= 1
-  return { start: from, end: to }
+/** 与选区重叠优先，其次离选区中心更近，最后大小写完全一致优先。 */
+function scoreCandidate(
+  candidate: Candidate,
+  selectionStart: number,
+  selectionEnd: number,
+): number[] {
+  const candidateEnd = candidate.start + candidate.length
+  const selectionEndClamped = Math.max(selectionStart, selectionEnd)
+  const overlap = Math.max(
+    0,
+    Math.min(candidateEnd, selectionEndClamped) - Math.max(candidate.start, selectionStart),
+  )
+  const candidateCenter = (candidate.start + candidateEnd) / 2
+  const selectionCenter = (selectionStart + selectionEndClamped) / 2
+  return [
+    overlap > 0 ? 1 : 0,
+    overlap,
+    -Math.abs(candidateCenter - selectionCenter),
+    candidate.exactCase ? 1 : 0,
+  ]
+}
+
+function isBetterScore(candidate: number[], current: number[]): boolean {
+  for (let index = 0; index < candidate.length; index += 1) {
+    if (candidate[index] !== current[index]) return candidate[index] > current[index]
+  }
+  return false
+}
+
+export interface LocateOptions {
+  /**
+   * 只接受与选区区间重叠的出现位置。PDF 的字符表 offset 是权威位置；
+   * 若目标词不在选区处，说明源数据与选区不一致，应显式失败而不是
+   * 退到同一页中别的出现位置。
+   */
+  requireOverlap?: boolean
 }
 
 /**
@@ -118,50 +146,43 @@ function trimSelection(
  * @param word 目标词（选区原词或规范化词）
  * @param selectionStart Range 起点映射后的 block offset
  * @param selectionEnd Range 终点映射后的 block offset；未知时传 null
+ * @param options 定位约束
  */
 export function locateWordInBlock(
   text: string,
   word: string,
   selectionStart: number,
   selectionEnd: number | null,
+  options: LocateOptions = {},
 ): WordLocation | null {
   if (!word || !word.trim()) return null
   if (!Number.isInteger(selectionStart) || selectionStart < 0) return null
   if (selectionStart > text.length) return null
 
-  const maxScan = Math.max(MAX_SELECTION_SCAN, word.length + 64)
-  let end = selectionEnd !== null && Number.isInteger(selectionEnd)
-    ? selectionEnd
-    : selectionStart + maxScan
-  end = Math.min(text.length, Math.max(selectionStart, end))
-  end = Math.min(end, selectionStart + maxScan)
+  const selectionStop = selectionEnd !== null
+    && Number.isInteger(selectionEnd)
+    && selectionEnd >= selectionStart
+    ? Math.min(text.length, selectionEnd)
+    : selectionStart
 
-  const selection = trimSelection(text, selectionStart, end)
-  const selected = text.slice(selection.start, selection.end)
-  const variants = wordVariants(word)
+  const candidates = wordVariants(word)
+    .flatMap(variant => collectCandidates(text, variant))
+  if (!candidates.length) return null
 
-  // 选区（去掉首尾空白）恰好就是目标词时直接采用，避免边界规则误判。
-  for (const variant of variants) {
-    if (selected === variant) {
-      return { start: selection.start, length: selected.length }
+  // 完整单词优先于更长单词内部的片段；只有找不到完整单词时才退到片段。
+  const boundary = candidates.filter(candidate => candidate.boundary)
+  const pool = boundary.length ? boundary : candidates
+
+  let best: Candidate | null = null
+  let bestScore: number[] | null = null
+  for (const candidate of pool) {
+    const score = scoreCandidate(candidate, selectionStart, selectionStop)
+    if (options.requireOverlap && score[0] === 0) continue
+    if (!bestScore || isBetterScore(score, bestScore)) {
+      best = candidate
+      bestScore = score
     }
-    if (equalsIgnoringCase(selected, variant)) {
-      return { start: selection.start, length: selected.length }
-    }
   }
 
-  const searchTo = selection.end > selection.start
-    ? selection.end
-    : Math.min(text.length, selectionStart + Math.min(maxScan, Math.max(64, word.length * 4)))
-
-  for (const variant of variants) {
-    const index = findExact(text, variant, selection.start, searchTo)
-    if (index >= 0) return { start: index, length: variant.length }
-  }
-  for (const variant of variants) {
-    const index = findIgnoringCase(text, variant, selection.start, searchTo)
-    if (index >= 0) return { start: index, length: variant.length }
-  }
-
-  return null
+  return best ? { start: best.start, length: best.length } : null
 }

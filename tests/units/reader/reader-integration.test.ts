@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { findWordRange, pdfChars } from '../../helpers/pdf'
 import {
   createHarness,
   createNestedReaderFixture,
@@ -281,6 +282,286 @@ describe('translation context', () => {
     expect(context.context).toEqual({ sentence: null })
     expect(h.logger.events.some(entry => entry.event === 'reader.context-extraction-failed'))
       .toBe(true)
+  })
+
+  it('没有捕获到 DOM Selection 时记录 capture-missing 诊断', async () => {
+    const h = createHarness()
+    h.integration.handleRenderTextSelectionPopup(
+      makePopupEvent(h.doc, h.append, { text: 'went' }),
+    )
+    h.append.finish()
+
+    h.deltas.click(h.deltas.lastButton())
+    await flushMicrotasks()
+
+    const context = h.controller.state.translations[0]
+    expect(context.classification.kind).toBe('word')
+    expect(context.context).toEqual({ sentence: null })
+    expect(h.context.calls).toHaveLength(0)
+    expect(
+      h.logger.events.some(
+        entry => entry.event === 'reader.context-capture-missing:document',
+      ),
+    ).toBe(true)
+  })
+
+  it('PDF 选区优先使用 reader 的字符表 offset', async () => {
+    const h = createHarness()
+    const chars = pdfChars('went earlier. The team went home.')
+    const second = findWordRange(chars, 'went', 1)
+    const reader = {
+      _internalReader: {
+        _primaryView: {
+          _selectionRanges: [{
+            position: { pageIndex: 0, rects: [[100, 120, 180, 140]] },
+            anchorOffset: second.end,
+            headOffset: second.start,
+            text: 'went',
+          }],
+          _pdfPages: {
+            0: { chars },
+          },
+        },
+      },
+    }
+
+    h.integration.handleRenderTextSelectionPopup(
+      makePopupEvent(h.doc, h.append, {
+        text: 'went',
+        reader,
+        position: { pageIndex: 0, rects: [[100, 120, 180, 140]] },
+      }),
+    )
+    h.append.finish()
+
+    h.deltas.click(h.deltas.lastButton())
+    await flushMicrotasks()
+
+    expect(h.context.pdfCalls).toHaveLength(1)
+    expect(h.context.pdfCalls[0]?.word).toBe('went')
+    expect(h.context.pdfCalls[0]?.selection.start).toBe(second.start)
+    expect(h.context.pdfCalls[0]?.selection.end).toBe(second.end)
+    expect(h.context.calls).toHaveLength(0)
+  })
+
+  it('选区靠近页首时把上一页拼入 PDF 源数据', async () => {
+    const h = createHarness()
+    const previous = pdfChars('This sentence starts on the previous page and continues')
+    const current = pdfChars('with the selected word here.')
+    const range = findWordRange(current, 'word')
+    const reader = {
+      _internalReader: {
+        _primaryView: {
+          _selectionRanges: [{
+            position: { pageIndex: 1, rects: [[100, 120, 180, 140]] },
+            anchorOffset: range.start,
+            headOffset: range.end,
+            text: 'word',
+          }],
+          _pdfPages: {
+            0: { chars: previous },
+            1: { chars: current },
+          },
+        },
+      },
+    }
+
+    h.integration.handleRenderTextSelectionPopup(
+      makePopupEvent(h.doc, h.append, {
+        text: 'word',
+        reader,
+        position: { pageIndex: 1, rects: [[100, 120, 180, 140]] },
+      }),
+    )
+    h.append.finish()
+
+    h.deltas.click(h.deltas.lastButton())
+    await flushMicrotasks()
+
+    expect(h.context.pdfCalls).toHaveLength(1)
+    const selection = h.context.pdfCalls[0]!.selection
+    expect(selection.chars).toHaveLength(previous.length + 1 + current.length)
+    expect(selection.chars[previous.length]?.c).toBe(' ')
+    expect(selection.start).toBe(previous.length + 1 + range.start)
+    expect(selection.end).toBe(previous.length + 1 + range.end)
+  })
+
+  it('选区远离页边时不读取相邻页', async () => {
+    const h = createHarness()
+    const filler = 'x'.repeat(1800)
+    const current = pdfChars(`${filler} target ${filler}`)
+    const range = findWordRange(current, 'target')
+    const neighbor = pdfChars('a neighboring page')
+    const reader = {
+      _internalReader: {
+        _primaryView: {
+          _selectionRanges: [{
+            position: { pageIndex: 1, rects: [[100, 120, 180, 140]] },
+            anchorOffset: range.start,
+            headOffset: range.end,
+            text: 'target',
+          }],
+          _pdfPages: {
+            0: { chars: neighbor },
+            1: { chars: current },
+            2: { chars: neighbor },
+          },
+        },
+      },
+    }
+
+    h.integration.handleRenderTextSelectionPopup(
+      makePopupEvent(h.doc, h.append, {
+        text: 'target',
+        reader,
+        position: { pageIndex: 1, rects: [[100, 120, 180, 140]] },
+      }),
+    )
+    h.append.finish()
+
+    h.deltas.click(h.deltas.lastButton())
+    await flushMicrotasks()
+
+    expect(h.context.pdfCalls).toHaveLength(1)
+    const selection = h.context.pdfCalls[0]!.selection
+    expect(selection.chars).toHaveLength(current.length)
+    expect(selection.start).toBe(range.start)
+    expect(selection.end).toBe(range.end)
+  })
+
+  it('分栏时优先读取最近交互视图的 PDF 选区', async () => {
+    const h = createHarness()
+    const staleChars = pdfChars('The team went away.')
+    const staleRange = findWordRange(staleChars, 'went')
+    const chars = pdfChars('The team went home.')
+    const range = findWordRange(chars, 'went')
+    const reader = {
+      _internalReader: {
+        _lastViewPrimary: false,
+        _primaryView: {
+          _selectionRanges: [{
+            pageIndex: 0,
+            anchorOffset: staleRange.start,
+            headOffset: staleRange.end,
+            text: 'went',
+          }],
+          _pdfPages: {
+            0: { chars: staleChars },
+          },
+        },
+        _secondaryView: {
+          _selectionRanges: [{
+            pageIndex: 0,
+            anchorOffset: range.start,
+            headOffset: range.end,
+            text: 'went',
+          }],
+          _pdfPages: {
+            0: { chars },
+          },
+        },
+      },
+    }
+
+    h.integration.handleRenderTextSelectionPopup(
+      makePopupEvent(h.doc, h.append, {
+        text: 'went',
+        reader,
+        position: { pageIndex: 0, rects: [[100, 120, 180, 140]] },
+      }),
+    )
+    h.append.finish()
+
+    h.deltas.click(h.deltas.lastButton())
+    await flushMicrotasks()
+
+    expect(h.context.pdfCalls).toHaveLength(1)
+    const selection = h.context.pdfCalls[0]!.selection
+    expect(selection.chars.map(char => char.c).join('')).toBe('Theteamwenthome.')
+    expect(selection.start).toBe(range.start)
+    expect(selection.end).toBe(range.end)
+  })
+
+  it('Reading Mode 覆盖层显示时不使用底层 PDFView 的旧选区', async () => {
+    const h = createHarness()
+    const chars = pdfChars('The team went home.')
+    const range = findWordRange(chars, 'went')
+    const reader = {
+      _internalReader: {
+        _primarySDTView: { type: 'sdt' },
+        _primaryView: {
+          _selectionRanges: [{
+            position: { pageIndex: 0, rects: [[100, 120, 180, 140]] },
+            anchorOffset: range.start,
+            headOffset: range.end,
+            text: 'went',
+          }],
+          _pdfPages: {
+            0: { chars },
+          },
+        },
+      },
+    }
+
+    h.integration.handleRenderTextSelectionPopup(
+      makePopupEvent(h.doc, h.append, {
+        text: 'went',
+        reader,
+        position: { pageIndex: 0, rects: [[100, 120, 180, 140]] },
+      }),
+    )
+    h.append.finish()
+
+    h.deltas.click(h.deltas.lastButton())
+    await flushMicrotasks()
+
+    expect(h.context.pdfCalls).toHaveLength(0)
+    expect(
+      h.logger.events.some(
+        entry => entry.event === 'reader.pdf-selection-missing',
+      ),
+    ).toBe(true)
+  })
+
+  it('选区文本与字符表不一致时退回 DOM 提取', async () => {
+    const h = createHarness()
+    const chars = pdfChars('The team went home.')
+    const range = findWordRange(chars, 'went')
+    const reader = {
+      _internalReader: {
+        _primaryView: {
+          _selectionRanges: [{
+            pageIndex: 0,
+            anchorOffset: range.start,
+            headOffset: range.end,
+            text: 'home',
+          }],
+          _pdfPages: {
+            0: { chars },
+          },
+        },
+      },
+    }
+
+    h.integration.handleRenderTextSelectionPopup(
+      makePopupEvent(h.doc, h.append, {
+        text: 'went',
+        reader,
+        position: { pageIndex: 0, rects: [[100, 120, 180, 140]] },
+      }),
+    )
+    h.append.finish()
+
+    h.deltas.click(h.deltas.lastButton())
+    await flushMicrotasks()
+
+    expect(h.context.pdfCalls).toHaveLength(0)
+    expect(h.controller.state.translations[0]?.context.sentence).toBeNull()
+    expect(
+      h.logger.events.some(
+        entry => entry.event === 'reader.pdf-selection-missing',
+      ),
+    ).toBe(true)
   })
 
   it('凭据读取失败时以未配置继续，且日志不含选区或 Key', async () => {
